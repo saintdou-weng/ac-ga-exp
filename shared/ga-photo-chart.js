@@ -81,7 +81,9 @@
     String(f.id || '').split('|').forEach(function (t) { var a = t.split(':'); if (a[0] === 'recv') m.r = R.filter(function (x) { return String(x.id) === a[1]; })[0] || null; if (a[0] === 'proc') m.p = P.filter(function (x) { return String(x.id) === a[1]; })[0] || (f.name ? { id: /^\d+$/.test(a[1]) ? +a[1] : a[1], name: f.name, cn: f.cn } : null); });
     if (!m.r && !m.p && f.code) { var no = String(f.code).replace(/-PO$/i, ''); m.r = R.filter(function (x) { return String(x.no) === no && (/-PO$/i.test(f.code) ? x.category === 'PO' : x.category !== 'PO'); })[0] || null; if (!m.r) m.r = R.filter(function (x) { return String(x.no) === no; })[0] || null; }
     if (!m.r && !m.p && f.name) { var n = norm(f.name); m.r = R.filter(function (x) { return norm(x.name) === n; })[0] || null; if (!m.r) m.p = P.filter(function (x) { return norm(x.name) === n || (f.cn && norm(x.cn) === norm(f.cn)); })[0] || null; }
-    if (m.r && m.p && f.name && norm(m.r.name) !== norm(f.name) && norm(m.p.name) === norm(f.name)) {} /* 兩邊都對到就兩邊都放 */
+    /* 11/30 Paul：照片表從收貨頁匯出時 ID 只有 recv:，匯入後只進收貨、採購中心「物品」看不到照片 → 只對到一邊時，用品名／中文名／規格再找另一邊，兩邊都放 */
+    if (m.r && !m.p) { var nr = [norm(f.name), norm(m.r.name)].filter(Boolean), nc = norm(f.cn || m.r.cn || ''); m.p = P.filter(function (x) { return nr.indexOf(norm(x.name)) >= 0 || (nc && (norm(x.cn) === nc || norm(x.name) === nc)); })[0] || null; }
+    if (m.p && !m.r && f.name) { var np = [norm(f.name), norm(m.p.name)]; m.r = R.filter(function (x) { return np.indexOf(norm(x.name)) >= 0; })[0] || null; }
     return m;
   }
   function has(m, h) { if (m.v) { try { var pr = GA.SharedPhoto && GA.SharedPhoto.raw()['asset:' + m.v.code]; return !!(pr && pr.photo && pr.photo.hash === h); } catch (e) { return false; } } var p = m.r && m.r.photo; if (p && p.hash === h) return true; try { var s = m.p && itemSettings[m.p.id]; if (s && s.photo && s.photo.hash === h) return true; } catch (e) {} return false; }
