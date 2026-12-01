@@ -729,7 +729,7 @@ async function saveStateCloud(){
   try{
     const compactOrds={};
     Object.entries(ords).forEach(([k,v])=>{if(v&&(v.qty>0||v.note))compactOrds[k]=v;});
-    const data={ords:compactOrds,poStatus,sigs,curMonth,itemSettings,poNumber,submitAckId,hiddenItems,customItems,recvLog};
+    const data={ords:compactOrds,poStatus,sigs,curMonth,itemSettings,poNumber,submitAckId,hiddenItems,customItems,recvLog,invCounts};
     try{if(window.GA&&GA.cloud){GA.cloud.mount('#ga-cloud');GA.cloud.set('sync','Auto saving…')}}catch(_){ }
     await GA.gasPost('saveState',data);
     try{if(window.GA&&GA.cloud){GA.cloud.set('up','Auto saved');GA.saveCfg({sync_procurement:new Date().toISOString()})}}catch(_){ }
@@ -754,6 +754,7 @@ async function loadStateCloud(){
       if(s.submitAckId) submitAckId=String(s.submitAckId);
       if(s.hiddenItems) hiddenItems=s.hiddenItems;
       if(s.recvLog) recvLog=s.recvLog;
+      if(s.invCounts&&typeof s.invCounts==='object') invCounts=s.invCounts;
       if(s.customItems){
         customItems=s.customItems;
         customItems.forEach(i=>{
@@ -935,6 +936,11 @@ let invRecords = {};
 
 // Per-transaction receive/issue log: [{id,date,type,itemId,qty,dept,requester,remarks}]
 let recvLog = [];
+/* 2026-12-01 Paul：採購數不是最終數 → 庫存一律照「實際收貨／領用」逐筆累計；另可手打「實盤」，有實盤就以實盤當期末並帶到下月期初 */
+let invCounts = {};           // {"2026_11": {itemId: 實盤數}}
+let invDirtyMonths = {};      // 連帶更新的後續月份，按「儲存」時一起存
+function invCountOf(key,id){const c=invCounts[key]&&invCounts[key][id];return (c===undefined||c===null||c==='')?null:Math.max(0,Number(c)||0);}
+function invCalcClose(r,key,id){const c=invCountOf(key,id);return c!==null?c:Math.max(0,(r.open||0)+(r.purchase||0)-(r.used||0));}
 let recvFilter = "all"; // all | receive | issue
 
 function initOrds(){
@@ -1432,7 +1438,7 @@ function renderInv(){
   if(thead) thead.innerHTML=`<tr>
     <th>${L3("物品","Item","មុខទំនិញ")}</th>
     <th style="text-align:right">${L3("期初庫存","Opening","ស្តុកដើមគ្រា")}</th>
-    <th style="text-align:right">${L3("本月採購","Purchased","ទិញក្នុងខែនេះ")} 🟢</th>
+    <th style="text-align:right">${L3("本月實收","Received","ទទួលបានក្នុងខែនេះ")} 🟢</th>
     <th style="text-align:right">${L3("本月使用","Used","ប្រើក្នុងខែនេះ")} 🟡</th>
     <th style="text-align:right">${L3("期末庫存","Closing","ស្តុកចុងគ្រា")}</th>
     <th style="text-align:right">⚠️ ${L3("安全庫存","Safety","ស្តុកសុវត្ថិភាព")}</th>
@@ -1501,11 +1507,11 @@ function renderInv(){
     catItms.forEach(item=>{
       const r=inv[item.id]; const safety=getSafety(item.id); const unit=getUnit(item.id);
       const close=r.close;
-      const autoClose=r.open+r.purchase-r.used;
+      const autoClose=invCalcClose(r,getMonthKey(selM,YEAR),item.id);
       const isM=getMonthly(item.id);
       const mBadge=isM?`<span class="mbadge m1">🔁 ${L3("每月","Monthly","ប្រចាំខែ")}</span>`
         :`<span class="mbadge m0">${L3("不定期","Ad-hoc","មិនទៀងទាត់")}</span>`;
-      const missPill=(isM&&(r.purchase||0)===0)?`<span class="miss-pill">⚠ ${L3("本月未採購","not bought","មិនទាន់ទិញខែនេះ")}</span>`:"";
+      const missPill=(isM&&(r.purchase||0)===0)?`<span class="miss-pill">⚠ ${L3("本月未收貨","nothing received","មិនទាន់ទទួលខែនេះ")}</span>`:"";
       const statusTxt=close<=0?"—":close<=safety?`<span class="stock-low">⚠️ ${L3("不足","Low","មិនគ្រប់")}</span>`:
         close<=safety*2?`<span class="stock-warn">⚡ ${L3("偏低","Fair","ទាប")}</span>`:`<span class="stock-ok">✓ ${L3("正常","OK","ធម្មតា")}</span>`;
       html+=`<tr class="${close>0&&close<=safety?"low-stock":""}">
@@ -1533,7 +1539,7 @@ function renderInv(){
 
   // Mobile card view
   if(isMobile && mobile){
-    let mhtml=`<div class="inv-r1-head"><span>${L3("物品","Item","មុខទំនិញ")}</span><span>${L3("期初","Open","ដើម")}</span><span style="color:var(--green)">🟢${L3("採購","Buy","ទិញ")}</span><span style="color:var(--amber)">🟡${L3("使用","Use","ប្រើ")}</span><span>${L3("期末","Close","ចុង")}</span></div>`;
+    let mhtml=`<div class="inv-r1-head"><span>${L3("物品","Item","មុខទំនិញ")}</span><span>${L3("期初","Open","ដើម")}</span><span style="color:var(--green)">🟢${L3("實收","Recv","ទទួល")}</span><span style="color:var(--amber)">🟡${L3("使用","Use","ប្រើ")}</span><span>${L3("期末","Close","ចុង")}</span></div>`;
     Object.entries(CATS).forEach(([catKey,d])=>{
       const catItems=[...d.items,...customItems.filter(c=>c.catKey===catKey)]
         .filter(i=>!hiddenItems[i.id]).filter(i=>passFreq(i.id));
@@ -1545,11 +1551,11 @@ function renderInv(){
         const r=inv[item.id]||{open:0,purchase:0,used:0,close:0,note:""};
         const safety=getSafety(item.id); const unit=getUnit(item.id);
         const isLow=r.close>0&&r.close<=safety;
-        const autoClose=Math.max(0,r.open+r.purchase-r.used);
+        const autoClose=invCalcClose(r,getMonthKey(selM,YEAR),item.id);
         const isM=getMonthly(item.id);
         const mBadge=isM?`<span class="mbadge m1">🔁 ${L3("每月","Monthly","ប្រចាំខែ")}</span>`
           :`<span class="mbadge m0">${L3("不定期","Ad-hoc","មិនទៀងទាត់")}</span>`;
-        const missPill=(isM&&(r.purchase||0)===0)?`<span class="miss-pill">⚠ ${L3("本月未採購","not bought","មិនទាន់ទិញខែនេះ")}</span>`:"";
+        const missPill=(isM&&(r.purchase||0)===0)?`<span class="miss-pill">⚠ ${L3("本月未收貨","nothing received","មិនទាន់ទទួលខែនេះ")}</span>`:"";
         const statusCol=autoClose<=0?"var(--text3)":autoClose<=safety?"var(--red)":autoClose<=safety*2?"var(--amber)":"var(--green)";
         const st0=itemSettings&&itemSettings[item.id]&&itemSettings[item.id].photo,phU=st0&&(st0.previewUrl||st0.url)||"";
         const stTxt=autoClose<=0?"—":autoClose<=safety?"⚠️ "+L3("不足","Low","មិនគ្រប់"):autoClose<=safety*2?"⚡ "+L3("偏低","Fair","ទាប"):"✓ "+L3("正常","OK","ធម្មតា");
@@ -1563,11 +1569,11 @@ function renderInv(){
               ${phU?`<img class="inv-face" src="${GA.esc(phS)}" alt="">`:`<span class="inv-face inv-face-e">${item.e}</span>`}
               <div class="inv-who">
                 <div class="inv-nm">${IN(item)}</div>
-                <div class="inv-sub">${isM?`<span class="inv-ic" title="${L3("每月","Monthly","ប្រចាំខែ")}">🔁</span>`:""}${missPill?`<span class="inv-ic miss" title="${L3("本月未採購","not bought","មិនទាន់ទិញខែនេះ")}">⚠</span>`:""}<span>⚠️${safety}</span><button class="unit-edit" onclick="openUnitEdit('${item.id}')">${unit}</button><button class="inv-nt${noteOpen?" on":""}" type="button" onclick="this.closest('.inv-card').classList.toggle('note-open')" aria-label="${L3("備註","Note","កំណត់សម្គាល់")}">📝</button></div>
+                <div class="inv-sub">${isM?`<span class="inv-ic" title="${L3("每月","Monthly","ប្រចាំខែ")}">🔁</span>`:""}${missPill?`<span class="inv-ic miss" title="${L3("本月未收貨","nothing received","មិនទាន់ទទួលខែនេះ")}">⚠</span>`:""}<span>⚠️${safety}</span><button class="unit-edit" onclick="openUnitEdit('${item.id}')">${unit}</button><button class="inv-nt${noteOpen?" on":""}" type="button" onclick="this.closest('.inv-card').classList.toggle('note-open')" aria-label="${L3("備註","Note","កំណត់សម្គាល់")}">📝</button></div>
               </div>
             </div>
             <input class="itd-input" type="number" min="0" inputmode="numeric" aria-label="${L3("期初","Opening","ដើមគ្រា")}" value="${r.open}" onchange="updateInv(invDisplayMonth,'${item.id}','open',this.value)"/>
-            <input class="itd-input buy" type="number" min="0" inputmode="numeric" aria-label="${L3("採購","Bought","ទិញ")}" value="${r.purchase}" onchange="updateInv(invDisplayMonth,'${item.id}','purchase',this.value)"/>
+            <input class="itd-input buy" type="number" min="0" inputmode="numeric" aria-label="${L3("實收","Received","ទទួល")}" value="${r.purchase}" onchange="updateInv(invDisplayMonth,'${item.id}','purchase',this.value)"/>
             <input class="itd-input use" type="number" min="0" inputmode="numeric" aria-label="${L3("使用","Used","ប្រើ")}" value="${r.used}" onchange="updateInv(invDisplayMonth,'${item.id}','used',this.value)"/>
             <div class="inv-cl" style="color:${statusCol}" title="${GA.esc(stTxt)}"><b>${autoClose}</b><small>${autoClose<=0?"—":autoClose<=safety?"⚠️":autoClose<=safety*2?"⚡":"✓"}</small></div>
           </div>
@@ -1599,7 +1605,7 @@ function bumpInvForRecord(m,itemId,field,delta){
   if(!invRecords[key][itemId]) invRecords[key][itemId]={open:0,purchase:0,used:0,close:0,note:""};
   const r=invRecords[key][itemId];
   r[field]=Math.max(0,(r[field]||0)+delta);
-  r.close=Math.max(0,r.open+r.purchase-r.used);
+  r.close=invCalcClose(r,key,itemId);
 }
 function recYearMonth(dateStr){
   const d=new Date(dateStr+(dateStr.length<=10?"T00:00:00":""));
@@ -1623,7 +1629,7 @@ function renderRecv(){
     cu2.classList.toggle("on",recvFilter==="issue");
   }
   const note=document.getElementById("recv-note");
-  if(note) note.innerHTML=L3("💡 每筆收貨會自動加進「庫存管理」對應月份的<b>本月採購</b>，領用則加進<b>本月使用</b>。刪除紀錄會自動扣回。","💡 Each receive auto-adds to that month's <b>Purchased</b> in Inventory; each issue adds to <b>Used</b>. Deleting a record reverses it.","💡 ការទទួលនីមួយៗបូកចូល<b>ទិញក្នុងខែនេះ</b> ក្នុងស្តុកខែនោះ ហើយការបើកចេញបូកចូល<b>ប្រើក្នុងខែនេះ</b>។ លុបកំណត់ត្រានឹងដកត្រឡប់វិញ។");
+  if(note) note.innerHTML=L3("💡 每筆收貨會自動加進「庫存管理」對應月份的<b>本月實收</b>（照實際收到的日期與數量，分批收也會分月累計），領用則加進<b>本月使用</b>。刪除紀錄會自動扣回。","💡 Each receive auto-adds to that month's <b>Purchased</b> in Inventory; each issue adds to <b>Used</b>. Deleting a record reverses it.","💡 ការទទួលនីមួយៗបូកចូល<b>ទិញក្នុងខែនេះ</b> ក្នុងស្តុកខែនោះ ហើយការបើកចេញបូកចូល<b>ប្រើក្នុងខែនេះ</b>។ លុបកំណត់ត្រានឹងដកត្រឡប់វិញ។");
 
   const thead=document.getElementById("recv-thead");
   if(thead) thead.innerHTML=`<tr>
@@ -1937,7 +1943,16 @@ function updateInv(m,id,field,val){
   invRecords[key][id][field]=field==="note"?val:Math.max(0,parseInt(val)||0);
   // auto-calc close
   const r=invRecords[key][id];
-  r.close=Math.max(0,r.open+r.purchase-r.used);
+  r.close=invCalcClose(r,key,id);
+  // 2026-12-01：期末變了 → 之後已有資料的月份，期初自動跟著改（按儲存時一起存）
+  let prevClose=r.close;
+  for(let mm=m+1;mm<12;mm++){
+    const k2=getMonthKey(mm,YEAR);
+    if(!invRecords[k2]||!invRecords[k2][id]) break;
+    const r2=invRecords[k2][id];
+    if(r2.open===prevClose&&r2.close===invCalcClose(r2,k2,id)) break;
+    r2.open=prevClose; r2.close=invCalcClose(r2,k2,id); prevClose=r2.close; invDirtyMonths[mm]=1;
+  }
   // re-render summary only
   renderInv();
 }
@@ -1949,6 +1964,8 @@ async function saveInv(){
   showCloudLoading(L3("☁️ 儲存庫存中...","☁️ Saving...","☁️ កំពុងរក្សាទុកស្តុក..."));
   try{
     await saveInvCloud(YEAR,invDisplayMonth,records);
+    for(const mm of Object.keys(invDirtyMonths).map(Number)){ if(mm!==invDisplayMonth) await saveInvCloud(YEAR,mm,invRecords[getMonthKey(mm,YEAR)]||{}); }
+    invDirtyMonths={};
     hideCloudLoading();
     alert(L3("✅ 庫存已儲存至雲端！","✅ Inventory saved to cloud!","✅ បានរក្សាទុកស្តុកទៅក្លោដ!"));
   }catch(e){ hideCloudLoading(); alert(L3("❌ Save failed","❌ Save failed","❌ រក្សាទុកបរាជ័យ")); }
@@ -2705,9 +2722,9 @@ function exportInvExcel(){
   const inv=getInvMonth(selM);
   const title=L3(`庫存記錄 — ${MZ[selM]} ${YEAR}`,`Inventory Record — ${MO[selM]} ${YEAR}`,`កំណត់ត្រាស្តុក — ${MK[selM]} ${YEAR}`);
   const rows=[[title],[L3(`匯出日期: ${new Date().toLocaleDateString()}`,`Exported: ${new Date().toLocaleDateString()}`,`នាំចេញ: ${new Date().toLocaleDateString()}`)],[],
-    lang==="zh"?["類別","品名","中文","單位","期初庫存","本月採購","本月使用","期末庫存","安全庫存","備註"]
+    lang==="zh"?["類別","品名","中文","單位","期初庫存","本月實收","本月使用","期末庫存","安全庫存","備註"]
       :lang==="km"?["ប្រភេទ","ឈ្មោះមុខទំនិញ","ឈ្មោះចិន","ឯកតា","ស្តុកដើមគ្រា","ទិញក្នុងខែនេះ","ប្រើក្នុងខែនេះ","ស្តុកចុងគ្រា","ស្តុកសុវត្ថិភាព","កំណត់សម្គាល់"]
-      :["Category","Item","Chinese","Unit","Opening","Purchased","Used","Closing","Safety stock","Remarks"],
+      :["Category","Item","Chinese","Unit","Opening","Received","Used","Closing","Safety stock","Remarks"],
   ];
   Object.entries(CATS).forEach(([,d])=>{
     d.items.forEach(item=>{
@@ -3255,7 +3272,7 @@ initLogin();
   function cloneInv(){try{return JSON.parse(JSON.stringify(invRecords||{}))}catch(e){return {}}}
   function ensureRec(db,m,itemId){var k=getMonthKey(m,YEAR);if(!db[k])db[k]={};if(!db[k][itemId])db[k][itemId]={open:0,purchase:0,used:0,close:0,note:''};return db[k][itemId];}
   function adjust(db,rec,sign){if(!rec||!rec.date)return {ok:true};var ym=recYearMonth(rec.date);if(ym.y!==YEAR)return {ok:true};var r=ensureRec(db,ym.m,rec.itemId),f=rec.type==='receive'?'purchase':'used';r[f]=n(r[f])+sign*n(rec.qty);if(r[f]<-0.000001)return {ok:false,error:'negative '+f,itemId:rec.itemId,month:ym.m};r[f]=Math.max(0,r[f]);return {ok:true,itemId:rec.itemId,month:ym.m};}
-  function reflow(db,itemId){var prev=null,changed=[];for(var m=0;m<12;m++){var r=ensureRec(db,m,itemId);if(m>0)r.open=prev;var close=n(r.open)+n(r.purchase)-n(r.used);if(close<-0.000001)return {ok:false,itemId:itemId,month:m,close:close};r.close=Math.max(0,close);prev=r.close;changed.push(m);}return {ok:true,months:changed};}
+  function reflow(db,itemId){var prev=null,changed=[];for(var m=0;m<12;m++){var r=ensureRec(db,m,itemId);if(m>0)r.open=prev;var _cc=invCountOf(getMonthKey(m,YEAR),itemId);var close=_cc!==null?_cc:n(r.open)+n(r.purchase)-n(r.used);if(close<-0.000001)return {ok:false,itemId:itemId,month:m,close:close};r.close=Math.max(0,close);prev=r.close;changed.push(m);}return {ok:true,months:changed};}
   function simulate(oldRec,newRec){var db=cloneInv(),ids={},months={};var a=adjust(db,oldRec,-1);if(!a.ok)return {ok:false,error:a};var b=adjust(db,newRec,1);if(!b.ok)return {ok:false,error:b};[oldRec,newRec].forEach(function(r){if(r&&r.date&&recYearMonth(r.date).y===YEAR){ids[String(r.itemId)]=r.itemId;months[recYearMonth(r.date).m]=1;}});for(var k in ids){var x=reflow(db,ids[k]);if(!x.ok)return {ok:false,error:x};x.months.forEach(function(m){months[m]=1;});}return {ok:true,db:db,months:Object.keys(months).map(Number).sort(function(a,b){return a-b})};}
   function commitSim(sim){invRecords=sim.db;sim.months.forEach(function(m){var k=getMonthKey(m,YEAR);try{saveInvCloud(YEAR,m,invRecords[k]||{})}catch(e){console.warn('saveInvCloud',e)}});}
   function duplicate(id,date,type,itemId,qty,dept){return (recvLog||[]).find(function(x){return String(x.id)!==String(id||'')&&x.date===date&&x.type===type&&String(x.itemId)===String(itemId)&&n(x.qty)===n(qty)&&String(x.dept||'').trim().toLowerCase()===String(dept||'').trim().toLowerCase()});}
@@ -3522,6 +3539,85 @@ initLogin();
 <script src="shared/ga-insight.js?v=20261117a"></script>
 <script src="shared/ga-mhdr.js?v=20261122a" defer></script>
 <script src="shared/ui-motion.js?v=20261124c" defer></script>
+
+<!-- 2026-12-01 庫存：實收 vs 訂購參考 + 實盤 -->
+<style>
+.inv-poref{display:block;font-size:10px;color:var(--text3);margin-top:2px;white-space:nowrap;text-align:right}
+.inv-poref b{color:var(--orange,#c2410c)}
+.inv-cnt{width:58px;margin-top:3px;font-size:11px;padding:2px 4px;border:1px dashed var(--blue,#2563eb);border-radius:6px;text-align:right;background:#eff6ff}
+.inv-cnt.on{border-style:solid;font-weight:800}
+.inv-diff{display:block;font-size:10px;color:var(--text3)}
+.inv-po{display:flex;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:wrap;padding:0 8px 6px;font-size:10.5px;color:var(--text2)}
+.inv-po b{color:var(--orange,#c2410c)}
+</style>
+<script id="inv-actual-1201">
+(function(){
+  function norm(x){return String(x||'').trim().toLowerCase();}
+  function poRef(item,m){
+    var ord=0,rem=0,hit=false;
+    (window.poHistoryData||(typeof poHistoryData!=='undefined'?poHistoryData:[])||[]).forEach(function(po){
+      if(!po||po.status!=='APPROVED')return;
+      (po.items||[]).forEach(function(it){
+        var nm=norm(it.item||it.itemName||it.name);
+        if(!nm||(nm!==norm(item.name)&&nm!==norm(item.cn)))return;
+        hit=true;
+        if(Number(po.year)===YEAR&&Number(po.month)===m) ord+=GA.num(it.qty);
+        if(it.remainingQty!=null) rem+=Math.max(0,GA.num(it.remainingQty));
+      });
+    });
+    return hit?{ord:ord,rem:rem}:null;
+  }
+  function refTxt(ref){
+    if(!ref)return '';
+    var a=[];
+    if(ref.ord) a.push(L3('訂 ','PO ','បញ្ជា ')+ref.ord);
+    if(ref.rem) a.push('<b>'+L3('待收 ','Due ','រង់ចាំ ')+ref.rem+'</b>');
+    return a.join(' · ');
+  }
+  window.invSetCount=function(m,id,val){
+    var key=getMonthKey(m,YEAR);
+    if(!invCounts[key]) invCounts[key]={};
+    var v=String(val==null?'':val).trim();
+    if(v==='') delete invCounts[key][id]; else invCounts[key][id]=Math.max(0,parseInt(v,10)||0);
+    getInvMonth(m);
+    var r=invRecords[key][id]||{open:0};
+    saveState();
+    updateInv(m,id,'open',r.open);   // 重算期末＋帶到下月期初
+  };
+  function cntBox(m,id,r){
+    var key=getMonthKey(m,YEAR),c=invCountOf(key,id),book=Math.max(0,(r.open||0)+(r.purchase||0)-(r.used||0));
+    var h='<input class="inv-cnt'+(c!==null?' on':'')+'" type="number" min="0" inputmode="numeric" placeholder="'+L3('實盤','Count','រាប់')+'" title="'+L3('手打實際點數；留空＝照收發自動算','Physical count; blank = auto from receive/issue','ចំនួនរាប់ពិត')+'" value="'+(c!==null?c:'')+'" onchange="invSetCount('+m+',\''+id+'\',this.value)">';
+    if(c!==null&&c!==book) h+='<span class="inv-diff">'+L3('帳 ','Book ','បញ្ជី ')+book+'（'+(c-book>0?'+':'')+(c-book)+'）</span>';
+    return h;
+  }
+  function enhance(){
+    try{
+      var m=invDisplayMonth,inv=invRecords[getMonthKey(m,YEAR)]||{};
+      document.querySelectorAll('#page-inv input[onchange*="\'purchase\'"]').forEach(function(inp){
+        var mt=(inp.getAttribute('onchange')||'').match(/updateInv\([^,]+,'([^']+)','purchase'/);if(!mt)return;
+        var id=mt[1],item=allItemsLookup(isNaN(+id)?id:+id)||allItemsLookup(id);if(!item)return;
+        var r=inv[item.id]||inv[id]||{open:0,purchase:0,used:0};
+        var ref=refTxt(poRef(item,m));
+        var tr=inp.closest('tr'),card=inp.closest('.inv-card');
+        if(tr){
+          if(ref&&!inp.parentNode.querySelector('.inv-poref')) inp.insertAdjacentHTML('afterend','<span class="inv-poref">'+ref+'</span>');
+          var td=tr.children[4];
+          if(td&&!td.querySelector('.inv-cnt')) td.insertAdjacentHTML('beforeend',cntBox(m,id,r));
+        }else if(card&&!card.querySelector('.inv-po')){
+          var row=card.querySelector('.inv-r1');
+          if(row) row.insertAdjacentHTML('afterend','<div class="inv-po">'+(ref?'<span>📦 '+ref+'</span>':'')+'<span>📋 '+cntBox(m,id,r)+'</span></div>');
+        }
+      });
+    }catch(e){console.warn('inv enhance',e);}
+  }
+  var _ri=window.renderInv;
+  if(typeof _ri==='function'){
+    window.renderInv=function(){var x=_ri.apply(this,arguments);enhance();return x;};
+    try{renderInv=window.renderInv;}catch(_){}
+  }
+  window.invEnhance1201=enhance;
+})();
+</script>
 </body>
 </html>
 
