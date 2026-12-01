@@ -1023,6 +1023,10 @@ function getInvMonth(m){
   return invRecords[key];
 }
 
+
+/* 2026-12-01 Paul：採購物品的照片要連動到下單卡片、清單 → 有照片就顯示照片，沒有才用表情圖 */
+function itemPhotoUrl(id){try{const own=itemSettings&&itemSettings[id]&&itemSettings[id].photo;const it=(typeof allItemsLookup==="function"&&allItemsLookup(id))||{};const st=window.GA&&GA.SharedPhoto?GA.SharedPhoto.pick(own&&(own.previewUrl||own.url)?own:null,[it.name,it.cn].filter(Boolean)):own;const u=st&&(st.previewUrl||st.url)||"";return u&&window.vrtDriveThumb?vrtDriveThumb(u,400):u}catch(e){return ""}}
+function IPH(item,cls,px){const u=itemPhotoUrl(item.id);if(!u)return `<span class="${cls}">${item.e}</span>`;return `<img class="${cls} iph" src="${GA.esc(u)}" alt="" loading="lazy" style="width:${px}px;height:${px}px;object-fit:cover;border-radius:${Math.round(px/6)}px;filter:none" onerror="this.outerHTML='<span class=&quot;${cls}&quot;>${item.e}</span>'">`}
 const allItems=()=>{
   const base=Object.values(CATS).flatMap(d=>d.items.map(i=>({...i,color:d.color,bgLight:d.bgLight})));
   const custom=customItems.map(i=>{
@@ -1303,7 +1307,7 @@ function renderGrid(){
     return `<div class="card${on?" on":""}${isLow?" warn":""}"
       style="border-color:${borderCol};background:${cardBg};${on?`box-shadow:0 4px 12px ${col}33`:""}">
       <div class="cimg" style="background:${on?item.bg+"dd":item.bg+"55"}">
-        <span class="cemoji">${item.e}</span>
+        ${IPH(item,"cemoji",84)}
         <div class="cgrid"></div>
         ${on?`<div class="cbadge" style="background:${col}">${o.qty} ${unit}</div>`:""}
         ${isLow?`<div class="warn-badge">⚠️ ${L3("庫存低","Low stock","ស្តុកទាប")}</div>`:""}
@@ -1515,7 +1519,7 @@ function renderInv(){
       const statusTxt=close<=0?"—":close<=safety?`<span class="stock-low">⚠️ ${L3("不足","Low","មិនគ្រប់")}</span>`:
         close<=safety*2?`<span class="stock-warn">⚡ ${L3("偏低","Fair","ទាប")}</span>`:`<span class="stock-ok">✓ ${L3("正常","OK","ធម្មតា")}</span>`;
       html+=`<tr class="${close>0&&close<=safety?"low-stock":""}">
-        <td><div class="itd-name">${IN(item)} ${item.e}${mBadge}${missPill}</div>
+        <td><div class="itd-name">${itemPhotoUrl(item.id)?IPH(item,"",28):item.e} ${IN(item)}${mBadge}${missPill}</div>
             <div class="itd-cn"></div></td>
         <td><input class="itd-input" type="number" min="0" value="${r.open}"
           onchange="updateInv(invDisplayMonth,'${item.id}','open',this.value)"/></td>
@@ -1557,12 +1561,12 @@ function renderInv(){
           :`<span class="mbadge m0">${L3("不定期","Ad-hoc","មិនទៀងទាត់")}</span>`;
         const missPill=(isM&&(r.purchase||0)===0)?`<span class="miss-pill">⚠ ${L3("本月未收貨","nothing received","មិនទាន់ទទួលខែនេះ")}</span>`:"";
         const statusCol=autoClose<=0?"var(--text3)":autoClose<=safety?"var(--red)":autoClose<=safety*2?"var(--amber)":"var(--green)";
-        const st0=itemSettings&&itemSettings[item.id]&&itemSettings[item.id].photo,phU=st0&&(st0.previewUrl||st0.url)||"";
+        const phU=itemPhotoUrl(item.id);
         const stTxt=autoClose<=0?"—":autoClose<=safety?"⚠️ "+L3("不足","Low","មិនគ្រប់"):autoClose<=safety*2?"⚡ "+L3("偏低","Fair","ទាប"):"✓ "+L3("正常","OK","ធម្មតា");
         /* 2026-11-22 Paul：物品要「收成一列」→ 一個物品一行：照片｜名稱（第二行：標籤、安全庫存、單位）｜期初｜採購｜使用｜期末。
            點照片／名稱開資訊卡（原本的 GAProcCard）；備註按 📝 才展開（有寫備註就直接顯示）。輸入格與 updateInv 照舊。 */
         const noteOpen=!!String(r.note||"").trim();
-        const phS=phU&&window.vrtDriveThumb?vrtDriveThumb(phU,400):phU;
+        const phS=phU;
         mhtml+=`<div class="inv-card inv-row1${isLow?" low-stock":""}">
           <div class="inv-r1">
             <div class="inv-card-head">
@@ -1996,7 +2000,7 @@ function renderSettings(){
       const isM=s.monthly!==false;
       html+=`<div class="setting-card">
         <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">
-          <span style="font-size:20px">${item.e}</span>
+          ${IPH(item,"",30)}
           <div>
             <div style="font-size:12px;font-weight:700;color:var(--text)">${IN(item)}</div>
             <div style="font-size:10px;color:var(--text2)"></div>
@@ -2622,7 +2626,7 @@ function renderModalBody(){
     rows.forEach(item=>{
       const o=ords[item.id]; const unit=getUnit(item.id);
       html+=`<div class="mrow">
-        <div class="memoji" style="background:${item.bg}">${item.e}</div>
+        <div class="memoji" style="background:${item.bg}">${IPH(item,"",30)}</div>
         <div style="flex:1;min-width:0">
           <div style="font-size:12px;font-weight:700;color:var(--text)">${IN(item)}</div>
           <div style="font-size:10px;color:var(--text2)"></div>
@@ -2912,7 +2916,7 @@ function renderPendingAdds(){
   el.innerHTML=`<div style="font-size:11px;font-weight:700;color:var(--green);margin-bottom:8px">
     ✅ ${L3("待新增物品：","Pending additions:","មុខទំនិញដែលត្រូវបន្ថែម៖")}</div>`+
     newOnes.map(i=>`<div class="il-row">
-      <span class="il-emoji">${i.e}</span>
+      ${IPH(i,"il-emoji",28)}
       <div style="flex:1"><div class="il-name">${IN(i)}</div></div>
       <button class="il-del" onclick="imRemovePending('${i.id}')">✕</button>
     </div>`).join("");
@@ -3532,6 +3536,7 @@ initLogin();
 <script src="https://saintdou-weng.github.io/ac-admin/shared/swipe-tabs.js" defer></script>
 <!-- 2026-11-14: 採購物品資訊卡（點庫存表的物品名稱 → 資料／每月／採購記錄／照片） -->
 <script src="shared/ga-shared-photo.js?v=20261114c"></script>
+<script>/* 2026-12-01 共用標準照載入後重畫，下單卡片、庫存、清單才會換成照片 */try{GA.SharedPhoto&&GA.SharedPhoto.onLoad(function(){try{render()}catch(e){}try{if(document.getElementById("page-inv").classList.contains("on"))renderInv()}catch(e){}})}catch(e){}</script>
 <script src="shared/ga-proc-card.js?v=20261123a"></script>
 <script src="shared/ga-item-master.js?v=20261114c"></script>
 <script src="shared/ga-photo-chart.js?v=20261130a"></script>
