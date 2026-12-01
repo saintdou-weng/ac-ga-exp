@@ -3536,7 +3536,7 @@ initLogin();
 <script src="https://saintdou-weng.github.io/ac-admin/shared/swipe-tabs.js" defer></script>
 <!-- 2026-11-14: 採購物品資訊卡（點庫存表的物品名稱 → 資料／每月／採購記錄／照片） -->
 <script src="shared/ga-shared-photo.js?v=20261114c"></script>
-<script>/* 2026-12-01 共用標準照載入後重畫，下單卡片、庫存、清單才會換成照片 */try{GA.SharedPhoto&&GA.SharedPhoto.onLoad(function(){try{render()}catch(e){}try{if(document.getElementById("page-inv").classList.contains("on"))renderInv()}catch(e){}})}catch(e){}</script>
+<script>/* 2026-12-01 共用標準照載入後重畫，下單卡片、庫存、清單才會換成照片 */try{if(GA.SharedPhoto){GA.SharedPhoto.onLoad(function(){try{render()}catch(e){}try{if(document.getElementById("page-inv").classList.contains("on"))renderInv()}catch(e){}});setTimeout(function(){GA.SharedPhoto.load().catch(function(){})},1500)}}catch(e){}</script>
 <script src="shared/ga-proc-card.js?v=20261123a"></script>
 <script src="shared/ga-item-master.js?v=20261114c"></script>
 <script src="shared/ga-photo-chart.js?v=20261130a"></script>
