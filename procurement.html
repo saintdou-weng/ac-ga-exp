@@ -1026,7 +1026,14 @@ function getInvMonth(m){
 
 /* 2026-12-01 Paul：採購物品的照片要連動到下單卡片、清單 → 有照片就顯示照片，沒有才用表情圖 */
 function itemPhotoUrl(id){try{const own=itemSettings&&itemSettings[id]&&itemSettings[id].photo;const it=(typeof allItemsLookup==="function"&&allItemsLookup(id))||{};const st=window.GA&&GA.SharedPhoto?GA.SharedPhoto.pick(own&&(own.previewUrl||own.url)?own:null,[it.name,it.cn].filter(Boolean)):own;const u=st&&(st.previewUrl||st.url)||"";return u&&window.vrtDriveThumb?vrtDriveThumb(u,400):u}catch(e){return ""}}
-function IPH(item,cls,px){const u=itemPhotoUrl(item.id);if(!u)return `<span class="${cls}">${item.e}</span>`;return `<img class="${cls} iph" src="${GA.esc(u)}" alt="" loading="lazy" style="width:${px}px;height:${px}px;object-fit:cover;border-radius:${Math.round(px/6)}px;filter:none" onerror="this.outerHTML='<span class=&quot;${cls}&quot;>${item.e}</span>'">`}
+/* 2026-12-01 Paul：GASCheck Asset 裡的清潔工具／耗材跟採購互通 → 名稱對得上的，採購這邊看得到資產登記數量；沒有採購標準照就用資產照片 */
+let ASSET_BY_NAME={};
+function _nn(x){return String(x==null?'':x).toLowerCase().replace(/[\s\-_.,:;'"()（）\[\]【】\/\\|+&]+/g,'')}
+function _nk(v){const out=[];String(v||'').split(/\s*[\/｜|]\s*|\s*[(（]\s*|\s*[)）]\s*/).concat([v]).forEach(p=>{const k=_nn(p);if(k&&k.length>=2&&!out.includes(k))out.push(k)});return out}
+function assetLoad(){return new Promise(res=>{try{const q=indexedDB.open('ac_gascheck_data_v1');q.onerror=()=>res();q.onsuccess=()=>{const db=q.result;if(!db.objectStoreNames.contains('kv'))return res();const t=db.transaction('kv').objectStore('kv').get('vrt_a7');t.onsuccess=()=>{try{const v=t.result;const arr=JSON.parse(v&&v.value!=null?v.value:(typeof v==='string'?v:'[]'))||[];const M={};arr.filter(a=>a&&!a._deleted).forEach(a=>{let ph=a.photos;if(Array.isArray(ph))ph=ph[0];_nk(a.name).forEach(k=>{const o=M[k]||(M[k]={qty:0,n:0,ph:'',codes:[]});o.qty+=(+a.qty||1);o.n++;if(!o.ph&&typeof ph==='string')o.ph=ph;if(o.codes.length<6)o.codes.push(a.code)})});ASSET_BY_NAME=M}catch(e){}res()};t.onerror=()=>res()}}catch(e){res()}})}
+function assetOf(item){const ks=_nk(item.name).concat(_nk(item.cn));for(const k of ks){if(ASSET_BY_NAME[k])return ASSET_BY_NAME[k]}return null}
+function assetBadge(item){const a=assetOf(item);return a?` <span title="${GA.esc('GASCheck Asset '+a.codes.join(', '))}" style="font-size:10px;background:#ecfeff;color:#0e7490;border-radius:6px;padding:1px 5px;white-space:nowrap">🏷 ${L3('資產','Asset','ទ្រព្យ')} ${a.qty}</span>`:''}
+function IPH(item,cls,px){let u=itemPhotoUrl(item.id);if(!u){const a=assetOf(item);if(a&&a.ph)u=window.vrtDriveThumb?vrtDriveThumb(a.ph,400):a.ph}if(!u)return `<span class="${cls}">${item.e}</span>`;return `<img class="${cls} iph" src="${GA.esc(u)}" alt="" loading="lazy" style="width:${px}px;height:${px}px;object-fit:cover;border-radius:${Math.round(px/6)}px;filter:none" onerror="this.outerHTML='<span class=&quot;${cls}&quot;>${item.e}</span>'">`}
 const allItems=()=>{
   const base=Object.values(CATS).flatMap(d=>d.items.map(i=>({...i,color:d.color,bgLight:d.bgLight})));
   const custom=customItems.map(i=>{
@@ -1519,7 +1526,7 @@ function renderInv(){
       const statusTxt=close<=0?"—":close<=safety?`<span class="stock-low">⚠️ ${L3("不足","Low","មិនគ្រប់")}</span>`:
         close<=safety*2?`<span class="stock-warn">⚡ ${L3("偏低","Fair","ទាប")}</span>`:`<span class="stock-ok">✓ ${L3("正常","OK","ធម្មតា")}</span>`;
       html+=`<tr class="${close>0&&close<=safety?"low-stock":""}">
-        <td><div class="itd-name">${itemPhotoUrl(item.id)?IPH(item,"",28):item.e} ${IN(item)}${mBadge}${missPill}</div>
+        <td><div class="itd-name">${IPH(item,"",28)} ${IN(item)}${assetBadge(item)}${mBadge}${missPill}</div>
             <div class="itd-cn"></div></td>
         <td><input class="itd-input" type="number" min="0" value="${r.open}"
           onchange="updateInv(invDisplayMonth,'${item.id}','open',this.value)"/></td>
@@ -1572,7 +1579,7 @@ function renderInv(){
             <div class="inv-card-head">
               ${phU?`<img class="inv-face" src="${GA.esc(phS)}" alt="">`:`<span class="inv-face inv-face-e">${item.e}</span>`}
               <div class="inv-who">
-                <div class="inv-nm">${IN(item)}</div>
+                <div class="inv-nm">${IN(item)}${assetBadge(item)}</div>
                 <div class="inv-sub">${isM?`<span class="inv-ic" title="${L3("每月","Monthly","ប្រចាំខែ")}">🔁</span>`:""}${missPill?`<span class="inv-ic miss" title="${L3("本月未收貨","nothing received","មិនទាន់ទទួលខែនេះ")}">⚠</span>`:""}<span>⚠️${safety}</span><button class="unit-edit" onclick="openUnitEdit('${item.id}')">${unit}</button><button class="inv-nt${noteOpen?" on":""}" type="button" onclick="this.closest('.inv-card').classList.toggle('note-open')" aria-label="${L3("備註","Note","កំណត់សម្គាល់")}">📝</button></div>
               </div>
             </div>
@@ -3536,7 +3543,7 @@ initLogin();
 <script src="https://saintdou-weng.github.io/ac-admin/shared/swipe-tabs.js" defer></script>
 <!-- 2026-11-14: 採購物品資訊卡（點庫存表的物品名稱 → 資料／每月／採購記錄／照片） -->
 <script src="shared/ga-shared-photo.js?v=20261114c"></script>
-<script>/* 2026-12-01 共用標準照載入後重畫，下單卡片、庫存、清單才會換成照片 */try{if(GA.SharedPhoto){GA.SharedPhoto.onLoad(function(){try{render()}catch(e){}try{if(document.getElementById("page-inv").classList.contains("on"))renderInv()}catch(e){}});setTimeout(function(){GA.SharedPhoto.load().catch(function(){})},1500)}}catch(e){}</script>
+<script>/* 2026-12-01 共用標準照載入後重畫，下單卡片、庫存、清單才會換成照片 */try{if(GA.SharedPhoto){GA.SharedPhoto.onLoad(function(){try{render()}catch(e){}try{if(document.getElementById("page-inv").classList.contains("on"))renderInv()}catch(e){}});setTimeout(function(){GA.SharedPhoto.load().catch(function(){})},1500);assetLoad().then(function(){try{render()}catch(e){}try{if(document.getElementById("page-inv").classList.contains("on"))renderInv()}catch(e){}})}}catch(e){}</script>
 <script src="shared/ga-proc-card.js?v=20261123a"></script>
 <script src="shared/ga-item-master.js?v=20261114c"></script>
 <script src="shared/ga-photo-chart.js?v=20261130a"></script>
