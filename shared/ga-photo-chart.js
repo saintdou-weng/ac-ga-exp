@@ -70,7 +70,10 @@
   function compress(blob, max, q) { max = max || 1280; q = q || 0.75; return new Promise(function (res) { var u = URL.createObjectURL(blob), im = new Image(); im.onload = function () { var s = Math.min(1, max / Math.max(im.width, im.height)), cv = document.createElement('canvas'); cv.width = Math.round(im.width * s); cv.height = Math.round(im.height * s); cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height); URL.revokeObjectURL(u); res(cv.toDataURL('image/jpeg', q)); }; im.onerror = function () { URL.revokeObjectURL(u); res(null); }; im.src = u; }); }
 
   /* ── 總務物品（收貨＋採購）── */
-  function recvList() { try { return items || []; } catch (e) { try { var d = JSON.parse(localStorage.getItem('vrt_receive_data') || 'null'); return d && d.items || []; } catch (er) { return []; } } }
+  /* 2026-12-02 vrt_receive_data 已搬到 IndexedDB（ac_ls_offload）；其他頁先從那裡讀一份 */
+  var RECV_IDB=null;try{var _q=indexedDB.open('ac_ls_offload',1);_q.onupgradeneeded=function(){try{_q.result.createObjectStore('kv')}catch(e){}};_q.onsuccess=function(){try{var g=_q.result.transaction('kv','readonly').objectStore('kv').get('vrt_receive_data');g.onsuccess=function(){RECV_IDB=g.result||null;_q.result.close()}}catch(e){}}}catch(e){}
+  function recvRaw(){var v=null;try{v=localStorage.getItem('vrt_receive_data')}catch(e){}return v||RECV_IDB||'null'}
+  function recvList() { try { return items || []; } catch (e) { try { var d = JSON.parse(recvRaw()); return d && d.items || []; } catch (er) { return []; } } }
   function procList() { try { if (typeof allItems === 'function') return allItems(); } catch (e) {} try { var c = JSON.parse(localStorage.getItem('ga_proc_items_v1') || 'null'); return c && c.items || []; } catch (e) { return []; } }
   /* 公司車／叉車／發電機／機車：ID＝veh:car|GA-CAR-01|2R-4306（照片存 PROFILES_DB：asset:<編碼>，車牌另存 plate:<車牌> 讓交通／ETC 的車輛卡片也看得到） */
   function vehOf(f) { var id = String(f.id || ''), code = String(f.code || ''); if (/^veh:/i.test(id)) { var a = id.slice(4).split('|'); return { type: a[0], code: a[1] || code, plate: a[2] || '' }; } if (/^GA-(CAR|FLT|GEN|MOT)-/i.test(code)) return { type: code.split('-')[1].toLowerCase(), code: code.toUpperCase(), plate: f.plate || '' }; return null; }

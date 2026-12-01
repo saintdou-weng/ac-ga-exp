@@ -4,9 +4,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>AC-GA-EXP · Receiving Report 收貨報告</title>
-<script src="shared/xlsx.full.min.js?v=0.18.5-local-20260824" onerror="this.onerror=null;this.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'"></script>
-<script>function localYMD(d){d=d||new Date();const p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate());}</script>
-<script src="shared/chart.umd.min.js?v=4.4.1-local-20260824" onerror="this.onerror=null;this.src='https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js'"></script>
+<script src="shared/ac-storage.js?v=1" data-offload="vrt_receive_data"></script>
+<script type="text/x-ac-after-storage" src="shared/xlsx.full.min.js?v=0.18.5-local-20260824" onerror="this.onerror=null;this.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'"></script>
+<script type="text/x-ac-after-storage">function localYMD(d){d=d||new Date();const p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate());}</script>
+<script type="text/x-ac-after-storage" src="shared/chart.umd.min.js?v=4.4.1-local-20260824" onerror="this.onerror=null;this.src='https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js'"></script>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=Noto+Sans+TC:wght@300;400;500;700&family=Noto+Sans+Khmer:wght@300;400;600;700&display=swap" rel="stylesheet">
 <style>
 :root {
@@ -212,16 +213,16 @@ tbody td.num { text-align: right; font-variant-numeric: tabular-nums; }
 .recv-photo-strip img { width:58px; height:58px; object-fit:cover; border-radius:6px; border:1px solid var(--border); }
 </style>
 <link rel="stylesheet" href="shared/ga.css?v=3.9.26" onerror="this.onerror=null;this.href='https://saintdou-weng.github.io/ac-ga-exp/shared/ga.css?v=3.9.26'">
-<script src="shared/ga-core.js?v=20261202dg5"></script>
-<script src="shared/ga-cloud-diagnostic.js?v=3.9.23"></script>
-<script src="shared/ga-data.js?v=3.9.26"></script>
-<script src="shared/ga-import.js?v=20261113-xlsb"></script>
-<script src="shared/ga-telegram.js?v=20261112a"></script>
+<script type="text/x-ac-after-storage" src="shared/ga-core.js?v=20261202dg5"></script>
+<script type="text/x-ac-after-storage" src="shared/ga-cloud-diagnostic.js?v=3.9.23"></script>
+<script type="text/x-ac-after-storage" src="shared/ga-data.js?v=3.9.26"></script>
+<script type="text/x-ac-after-storage" src="shared/ga-import.js?v=20261113-xlsb"></script>
+<script type="text/x-ac-after-storage" src="shared/ga-telegram.js?v=20261112a"></script>
 <script src="shared/ga-compact.js?v=20261112a" defer></script>
-<script src="shared/ga-smart-sync.js?v=3.9.31"></script>
-<script src="shared/ga-auto-sync.js?v=3.9.25"></script>
-<script src="shared/ga-vrt-parsers.js?v=3.9.25"></script>
-<script>/* GA is not defined fallback：單獨開檔時自動從 GitHub 補載 shared/ */
+<script type="text/x-ac-after-storage" src="shared/ga-smart-sync.js?v=3.9.31"></script>
+<script type="text/x-ac-after-storage" src="shared/ga-auto-sync.js?v=3.9.25"></script>
+<script type="text/x-ac-after-storage" src="shared/ga-vrt-parsers.js?v=3.9.25"></script>
+<script type="text/x-ac-after-storage">/* GA is not defined fallback：單獨開檔時自動從 GitHub 補載 shared/ */
 if(typeof GA==="undefined"){document.write('<scr'+'ipt src="https://saintdou-weng.github.io/ac-ga-exp/shared/ga-core.js?v=20261202dg5"></scr'+'ipt>');document.write('<scr'+'ipt src="https://saintdou-weng.github.io/ac-ga-exp/shared/ga-data.js?v=3.9.26"></scr'+'ipt>');document.write('<scr'+'ipt src="https://saintdou-weng.github.io/ac-ga-exp/shared/ga-import.js?v=20261113-xlsb"></scr'+'ipt>');document.write('<scr'+'ipt src="https://saintdou-weng.github.io/ac-ga-exp/shared/ga-telegram.js?v=20261112a"></scr'+'ipt>');document.write('<scr'+'ipt src="https://saintdou-weng.github.io/ac-ga-exp/shared/ga-auto-sync.js?v=3.9.25"></scr'+'ipt>');document.write('<scr'+'ipt src="https://saintdou-weng.github.io/ac-ga-exp/shared/ga-smart-sync.js?v=3.9.31"></scr'+'ipt>');}
 </script>
 
@@ -539,7 +540,7 @@ if(typeof GA==="undefined"){document.write('<scr'+'ipt src="https://saintdou-wen
 <!-- TOAST -->
 <div class="toast-wrap" id="toast-wrap"></div>
 
-<script>
+<script type="text/x-ac-after-storage">
 // =========== i18n ===========
 const I18N = {
   en: {
@@ -1870,7 +1871,7 @@ if(window.GAAutoSync)GAAutoSync.install({key:'receiving',pull:recvCloudPull,push
 @media(max-width:720px){
   .tabs{display:grid!important;grid-template-columns:repeat(2,1fr)!important;overflow:visible!important;gap:5px!important}.tabs .tab{padding:8px 5px!important;text-align:center!important;font-size:12px!important}.recv-v3912-guide{grid-template-columns:1fr}.recv-v3912-guide button{display:flex;align-items:center;gap:8px}.recv-v3912-guide button b,.recv-v3912-guide button small{display:inline}.recv-edit-card .grid{grid-template-columns:1fr 1fr}.recv-edit-card .grid .itemfield{grid-column:1/-1}.recv-edit-card .adv{grid-template-columns:1fr}.recv-batch-table,.recv-po-table{display:none!important}.recv-desktop-ledger{display:none!important}.recv-mobile-ledger,.recv-mobile-balance{display:grid!important;gap:7px}.recv-month-card,.recv-balance-card{background:#fff;border:1px solid #e2e8f0;border-radius:9px;padding:9px}.recv-month-card .top,.recv-balance-card .top{display:flex;justify-content:space-between;gap:8px;font-weight:800}.recv-month-card .nums,.recv-balance-card .nums{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-top:7px}.recv-month-card .nums div,.recv-balance-card .nums div{background:#f8fafc;border-radius:7px;padding:6px;text-align:center}.recv-month-card small,.recv-balance-card small{display:block;color:#64748b;font-size:9px}.recv-month-card b,.recv-balance-card b{font-size:13px}.table-wrap{max-width:100%}.recv-ledger-toolbar{display:grid!important;grid-template-columns:1fr 1fr!important}.recv-ledger-toolbar label{min-width:0}.recv-ledger-toolbar select{min-width:0!important;width:100%}.recv-ledger-kpis{grid-template-columns:repeat(2,1fr)!important}.recv-ledger-kpis>div:nth-child(n+5){display:none}.recv-po-toolbar{display:grid!important;grid-template-columns:1fr 1fr!important}.recv-po-toolbar input{min-width:0;width:100%}#items-table th:nth-child(7),#items-table td:nth-child(7),#items-table th:nth-child(8),#items-table td:nth-child(8){display:none}.view-toggle{display:none!important}}
 </style>
-<script id="recv-v3925-import-js">
+<script type="text/x-ac-after-storage" id="recv-v3925-import-js">
 /* v3.9.25: shared Excel-movement import helpers.
    - dates: workbook read with cellDates:false; serials → GA.excelDate (validated); invalid/blank dates are listed, never replaced by today
    - dedupe includes receiver + remarks; rows in the same file never dedupe each other (each existing record is matched once)
@@ -1894,7 +1895,7 @@ if(window.GAAutoSync)GAAutoSync.install({key:'receiving',pull:recvCloudPull,push
   window.RecvImp25={date:date,hasDateCol:hasDateCol,session:session,badNote:badNote,prevDay:prevDay,fileBase:fileBase};
 })();
 </script>
-<script id="recv-v3912-js">
+<script type="text/x-ac-after-storage" id="recv-v3912-js">
 (function(){
   function L(zh,en,km){return lang==='zh'?zh:lang==='km'?km:en}
   function n(v){return GA.num(v)}
@@ -1935,7 +1936,7 @@ window.RecvUI={guide:guideHtml,rule:ruleHtml,qualityHtml:qualityHtml,actions:act
 .recv-master-tags{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px}.recv-src-tag{display:inline-flex;align-items:center;border-radius:999px;padding:2px 6px;font-size:9px;font-weight:800;line-height:1.4;border:1px solid #dbe3ef;background:#f8fafc;color:#475569}.recv-src-tag.monthly{background:#eff6ff;border-color:#bfdbfe;color:#1d4ed8}.recv-src-tag.adhoc{background:#fff7ed;border-color:#fed7aa;color:#c2410c}.recv-src-tag.both{background:#f5f3ff;border-color:#ddd6fe;color:#6d28d9}.recv-src-tag.archived{background:#f3f4f6;border-color:#d1d5db;color:#6b7280}.recv-source-help{font-size:10px;color:#64748b;margin-top:4px}.recv-v3913-source{display:grid;grid-template-columns:1fr 1fr;gap:7px}.recv-v3913-source label{font-size:10px;color:var(--text3);font-weight:700}.recv-v3913-source select,.recv-v3913-source input{width:100%;min-width:0;border:1px solid #cbd5e1;border-radius:7px;padding:8px;font:inherit;background:#fff}.recv-v3913-dup{border:1px solid #fde68a;background:#fffbeb;border-radius:9px;padding:8px 10px;font-size:11px;margin:7px 0}.recv-v3913-note{border:1px solid #cbd5e1;background:#f8fafc;border-radius:10px;padding:9px 11px;font-size:11px;line-height:1.55;margin:8px 0}.recv-v3913-note b{color:#0f172a}.recv-edit-card .sourcebar{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:7px}.recv-edit-card .sourcebar>div:last-child{min-width:0}.recv-edit-card .sourcebar input,.recv-edit-card .sourcebar select{width:100%;min-width:0;border:1px solid #cbd5e1;border-radius:7px;padding:8px;font:inherit;background:#fff}
 @media(max-width:720px){.recv-edit-card .sourcebar{grid-template-columns:1fr 1fr}.recv-v3913-source{grid-template-columns:1fr}.recv-src-tag{font-size:8px}.table-header #filter-master-type{max-width:120px}.recv-edit-card details .adv{grid-template-columns:1fr!important}}
 </style>
-<script id="recv-v3913-js">
+<script type="text/x-ac-after-storage" id="recv-v3913-js">
 (function(){
   'use strict';
   var V='v3.9.14';
@@ -1988,7 +1989,7 @@ window.RecvUI={guide:guideHtml,rule:ruleHtml,qualityHtml:qualityHtml,actions:act
 
 
 <!-- v3.9.14 integrity patch -->
-<script>
+<script type="text/x-ac-after-storage">
 (function(){
   function R(zh,en,km){return lang==='zh'?zh:lang==='km'?km:en;}
   var _rDelete=window.deleteRecord;
@@ -2013,7 +2014,7 @@ window.RecvUI={guide:guideHtml,rule:ruleHtml,qualityHtml:qualityHtml,actions:act
 <style id="recv-v3914b-css">
 .recv-txn-manager{margin:12px 0}.recv-txn-manager h3{font-size:13px;margin:0 0 8px}.recv-txn-list{display:grid;gap:7px}.recv-txn-card{background:#fff;border:1px solid #e2e8f0;border-radius:9px;padding:9px}.recv-txn-head{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}.recv-txn-meta{font-size:11px;color:#64748b;margin-top:4px;line-height:1.5}.recv-txn-actions{display:flex;gap:5px;white-space:nowrap}.recv-txn-actions button{border:1px solid #cbd5e1;background:#fff;border-radius:7px;padding:5px 8px;cursor:pointer}.recv-txn-actions .del{border-color:#fecaca;color:#b91c1c}
 </style>
-<script id="recv-v3914b-js">
+<script type="text/x-ac-after-storage" id="recv-v3914b-js">
 (function(){
   function Z(zh,en,km){return lang==='zh'?zh:lang==='km'?km:en;}
   window.editReceivingTransaction=function(id){
@@ -2038,7 +2039,7 @@ window.RecvUI={guide:guideHtml,rule:ruleHtml,qualityHtml:qualityHtml,actions:act
 
 
 <!-- v3.9.14c canonical ledger / no-negative-stock integrity -->
-<script id="recv-v3914c-js">
+<script type="text/x-ac-after-storage" id="recv-v3914c-js">
 (function(){
   function T3(zh,en,km){return lang==='zh'?zh:lang==='km'?km:en;}
   function n(v){return GA.num(v);}
@@ -2120,7 +2121,7 @@ window.RecvUI={guide:guideHtml,rule:ruleHtml,qualityHtml:qualityHtml,actions:act
 </script>
 
 <!-- v3.9.14d Monthly PO receipt direct edit/delete + ledger reconciliation -->
-<script id="recv-v3914d-po-edit-js">
+<script type="text/x-ac-after-storage" id="recv-v3914d-po-edit-js">
 (function(){
   function T(zh,en,km){return lang==='zh'?zh:lang==='km'?km:en;}
   function num(v){return GA.num(v);}
@@ -2280,7 +2281,7 @@ html[data-receiving-mode="receive"] .recv-v3912-actions .nav-btn.success{backgro
 @media(max-width:760px){.recv-operation-board{grid-template-columns:1fr 1fr}.recv-operation-choice{min-height:96px;padding:11px}.recv-operation-choice strong{font-size:13px}.recv-operation-choice small{font-size:10px}.main{padding:10px}#receive-content{padding:10px}.recv-v3912-actions{top:49px}.recv-edit-card{padding:11px!important}}
 @media(max-width:390px){.recv-operation-choice{gap:7px}.recv-operation-choice .ico{font-size:21px}}
 </style>
-<script id="recv-v3918-ux-js">
+<script type="text/x-ac-after-storage" id="recv-v3918-ux-js">
 (function(){
   function W(zh,en,km){return lang==='en'?en:lang==='km'?km:zh;}
   function boardHtml(){return '<div class="recv-operation-board" role="tablist" aria-label="'+W('收發作業','Receive and issue operations','ប្រតិបត្តិការទទួល និងចេញ')+'">'+
@@ -2306,21 +2307,21 @@ html[data-receiving-mode="receive"] .recv-v3912-actions .nav-btn.success{backgro
 </script>
 
 
-<script src="shared/ga-po-draft.js?v=3.9.26"></script>
-<script src="shared/ga-po-receive.js?v=3.9.24"></script>
+<script type="text/x-ac-after-storage" src="shared/ga-po-draft.js?v=3.9.26"></script>
+<script type="text/x-ac-after-storage" src="shared/ga-po-receive.js?v=3.9.24"></script>
 <link rel="stylesheet" href="shared/ga-receiving-catalog.css?v=3.9.24">
-<script src="shared/ga-receiving-catalog.js?v=3.9.25"></script>
+<script type="text/x-ac-after-storage" src="shared/ga-receiving-catalog.js?v=3.9.25"></script>
 <!-- VRT swipe-tabs：左右滑動（手指／滑鼠拖曳）切換分頁，只聽手勢、不改資料 -->
 <script src="https://saintdou-weng.github.io/ac-admin/shared/swipe-tabs.js" defer></script>
 <!-- 2026-11-13 手機：頂列自動換行，整頁不再比螢幕寬（原本 390 的螢幕頁面寬 664，右邊的鍵要橫向捲才看得到） -->
 <style>@media(max-width:720px){.topbar{flex-wrap:wrap!important;height:auto!important;min-height:48px;padding:6px 10px!important;row-gap:6px}.topbar .topbar-spacer{flex:1 1 0;min-width:0}.topbar .tb-sep{display:none}.topbar #ga-cloud{margin:0!important;max-width:150px;overflow:hidden}.topbar-logo{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}</style>
 <!-- 2026-11-13: 物品資訊卡（點清單列 → 資訊卡，可上一個／下一個、篩選進出記錄） -->
-<script src="shared/ga-shared-photo.js?v=20261114c"></script>
-<script src="shared/ga-item-card.js?v=20261123a"></script>
-<script src="shared/ga-item-master.js?v=20261114c"></script>
-<script src="shared/ga-photo-chart.js?v=20261130a"></script>
+<script type="text/x-ac-after-storage" src="shared/ga-shared-photo.js?v=20261114c"></script>
+<script type="text/x-ac-after-storage" src="shared/ga-item-card.js?v=20261123a"></script>
+<script type="text/x-ac-after-storage" src="shared/ga-item-master.js?v=20261202i"></script>
+<script type="text/x-ac-after-storage" src="shared/ga-photo-chart.js?v=20261202i"></script>
 <!-- 2026-11-17: 💡 一眼看懂（篩選＋說明＋圖表） -->
-<script src="shared/ga-insight.js?v=20261117a"></script>
+<script type="text/x-ac-after-storage" src="shared/ga-insight.js?v=20261117a"></script>
 <script src="shared/ga-mhdr.js?v=20261122a" defer></script>
 <script src="shared/ui-motion.js?v=20261124c" defer></script>
 </body>

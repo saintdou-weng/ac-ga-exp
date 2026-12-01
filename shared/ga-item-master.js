@@ -67,9 +67,12 @@
   }
 
   /* ---------- 收貨端資料 ---------- */
+  /* 2026-12-02 vrt_receive_data 已搬到 IndexedDB（ac_ls_offload）；其他頁先從那裡讀一份 */
+  var RECV_IDB=null;try{var _q=indexedDB.open('ac_ls_offload',1);_q.onupgradeneeded=function(){try{_q.result.createObjectStore('kv')}catch(e){}};_q.onsuccess=function(){try{var g=_q.result.transaction('kv','readonly').objectStore('kv').get('vrt_receive_data');g.onsuccess=function(){RECV_IDB=g.result||null;_q.result.close()}}catch(e){}}}catch(e){}
+  function recvRaw(){var v=null;try{v=localStorage.getItem('vrt_receive_data')}catch(e){}return v||RECV_IDB||'null'}
   function localRecv() {
     if (isRecv) { try { return { items: items, records: records }; } catch (e) {} }
-    try { var d = JSON.parse(localStorage.getItem('vrt_receive_data') || 'null'); if (d && d.items) return { items: d.items, records: d.records || [] }; } catch (e) {}
+    try { var d = JSON.parse(recvRaw()); if (d && d.items) return { items: d.items, records: d.records || [] }; } catch (e) {}
     return { items: [], records: [] };
   }
   function ts(x) { var n = Date.parse(x && (x.updatedAt || x.modifiedAt) || ''); return isNaN(n) ? 0 : n; }
