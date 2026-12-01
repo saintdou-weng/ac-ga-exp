@@ -6,12 +6,19 @@ const key=v=>clean(v).toLocaleLowerCase();
 function users(r){
   const explicit=clean(r.users),raw=explicit||clean(r.passengers);
   if(!raw)return {names:[],unresolved:raw||'(blank)'};
-  const parts=raw.split(/[,，、;；/\n]+/).map(clean).filter(Boolean);
-  // Legacy free text often contains multiple people without delimiters or a journey.
-  // Require user correction instead of guessing identities from individual words.
-  if(!explicit&&parts.some(p=>/\b(?:take|back|from|go|staff|admin)\b/i.test(p)||p.split(' ').length>1))return {names:[],unresolved:raw};
-  const unique=new Map();parts.forEach(p=>{if(!unique.has(key(p)))unique.set(key(p),p);});
-  return {names:[...unique.values()],unresolved:''};
+  /* 2026-12-02：原表常寫「Mr xxx」「Mr a b c」（多人用空白分開）或「Big boss」；先去掉稱謂再拆人名，才排得出真正常用車的人 */
+  const cap=w=>w.charAt(0).toUpperCase()+w.slice(1).toLowerCase();
+  const out=[];let bad=false;
+  raw.split(/[,，、;；/\n&+]+/).map(clean).filter(Boolean).forEach(p=>{
+    let t=p.replace(/\b(?:mr|mrs|ms|miss|madam|lok|neak|bong|sir)\b\.?/gi,' ').replace(/\s+/g,' ').trim();
+    if(!t)return;
+    if(/^(?:big\s*)?bo+s+$/i.test(t)){out.push('Boss');return;}
+    if(/\b(?:take|back|from|go|to|staff|admin|guest|visitor|customer|airport|bank|city)\b/i.test(t)||/\d/.test(t)){bad=true;return;}
+    t.split(' ').filter(w=>w.length>1).forEach(w=>out.push(cap(w)));
+  });
+  if(bad&&!out.length)return {names:[],unresolved:raw};
+  const unique=new Map();out.forEach(p=>{if(!unique.has(key(p)))unique.set(key(p),p);});
+  return {names:[...unique.values()],unresolved:bad?raw:''};
 }
 function analyze(input,kind){
   const rows=input.filter(r=>!r._deleted&&r.cat===kind),isTrip=r=>kind==='etc'?Number(r.charge)>0:true;
