@@ -704,6 +704,7 @@ if(typeof GA==="undefined"){document.write('<scr'+'ipt src="https://saintdou-wen
     <div class="um-hint" id="um-item-name" style="font-weight:600;color:var(--text);margin-bottom:8px"></div>
     <div class="um-hint" data-pr="umHint">輸入新的計量單位，例如：pcs、box、btl、pack、roll、kg、L</div>
     <input class="um-input" id="um-input" placeholder="輸入單位..." data-pr-ph="umPh"/>
+    <input class="um-input" id="um-price" type="number" step="0.01" min="0" placeholder="單價 USD（可不填）Unit price" style="margin-top:6px"/>
     <div class="um-btns">
       <button class="um-cancel" onclick="closeUnitOv()" data-pr="umCancel">取消</button>
       <button class="um-save" onclick="saveUnit()" data-pr="umSave">✅ 儲存</button>
@@ -2054,7 +2055,7 @@ function openUnitEdit(id,name){
   if(name==null) name=found?found.name:String(id);
   unitEditing={id,name};
   document.getElementById("um-item-name").textContent=(found?IN(found):name)||name;
-  document.getElementById("um-input").value=getUnit(id);
+  document.getElementById("um-input").value=getUnit(id);const _up=document.getElementById("um-price");if(_up)_up.value=(itemSettings[id]&&itemSettings[id].price)||"";
   document.getElementById("unit-ov").classList.add("open");
   setTimeout(()=>document.getElementById("um-input").focus(),100);
 }
@@ -2067,6 +2068,7 @@ function saveUnit(){
   const val=document.getElementById("um-input").value.trim()||"pcs";
   if(!itemSettings[unitEditing.id]) itemSettings[unitEditing.id]={unit:"pcs",safetyStock:5,avgUsage:0,autoSafety:false};
   itemSettings[unitEditing.id].unit=val;
+  {const pv=document.getElementById("um-price");if(pv){const n=parseFloat(pv.value);if(n>0)itemSettings[unitEditing.id].price=n;else delete itemSettings[unitEditing.id].price;}saveState();}
   document.getElementById("unit-ov").classList.remove("open");
   render(); renderInv();
 }
@@ -2619,7 +2621,44 @@ function openMod(){
 function closeMod(){document.getElementById("ov").classList.remove("open");}
 function closeOv(e){if(e.target===document.getElementById("ov"))closeMod();}
 
-function renderModalBody(){
+/* 2026-12-01 Paul：PO 核可畫面要更易懂 → 圖示＋顏色；跟上個月比：買了幾項、總數量、金額（有填單價才算）、新增／拿掉的品項、每項多或少、平均每天用量 */
+function poLastMonthMap(){
+  const pm=(curMonth+11)%12,py=curMonth===0?YEAR-1:YEAR,M={};let src='';
+  const pos=(typeof poHistoryData!=='undefined'?poHistoryData:[]).filter(po=>po&&po.status==='APPROVED'&&Number(po.month)===pm&&Number(po.year)===py);
+  if(pos.length){src='po';pos.forEach(po=>(po.items||[]).forEach(it=>{const nm=String(it.item||it.itemName||it.name||'').trim().toLowerCase();if(!nm)return;M[nm]=(M[nm]||0)+GA.num(it.qty)}));}
+  else{const ym=py+'-'+String(pm+1).padStart(2,'0');(recvLog||[]).filter(r=>r.type==='receive'&&String(r.date||'').slice(0,7)===ym).forEach(r=>{const nm=String(r.itemName||'').trim().toLowerCase();if(nm){M[nm]=(M[nm]||0)+(+r.qty||0);src='recv'}});}
+  return {M,src,pm,py};
+}
+function poCompareHtml(){
+  try{
+    const items=ordItems(),L=poLastMonthMap(),last=L.M,price=id=>+(itemSettings[id]&&itemSettings[id].price)||0;
+    const days=new Date(YEAR,curMonth+1,0).getDate();
+    const nm=i=>String(i.name||'').trim().toLowerCase(),cn=i=>String(i.cn||'').trim().toLowerCase();
+    const lastOf=i=>last[nm(i)]!=null?last[nm(i)]:last[cn(i)]!=null?last[cn(i)]:null;
+    let qNow=0,qLast=0,aNow=0,aLast=0,priced=0,neu=[],up=[],down=[];
+    items.forEach(i=>{const q=+(ords[i.id]&&ords[i.id].qty)||0,lq=lastOf(i),pr=price(i.id);qNow+=q;if(lq!=null)qLast+=lq;if(pr){priced++;aNow+=q*pr;if(lq!=null)aLast+=lq*pr}
+      if(lq==null)neu.push(i);else if(q>lq)up.push([i,q-lq]);else if(q<lq)down.push([i,lq-q]);});
+    const nowNames=new Set(items.map(nm).concat(items.map(cn)));const gone=Object.keys(last).filter(k=>!nowNames.has(k));
+    const card=(ic,lab,v,sub,col)=>`<div style="flex:1 1 140px;min-width:130px;background:${col}14;border:1.5px solid ${col}55;border-radius:12px;padding:8px 10px"><div style="font-size:11px;color:${col};font-weight:700">${ic} ${lab}</div><div style="font-size:20px;font-weight:800;color:var(--text)">${v}</div><div style="font-size:10.5px;color:var(--text2)">${sub||''}</div></div>`;
+    const diff=(a,b)=>b?((a>=b?'▲ ':'▼ ')+Math.abs(Math.round((a-b)/b*100))+'%'):'—';
+    const lastLab=MN(L.pm)+' '+L.py, srcLab=L.src==='po'?L3('上月已核可 PO','last month approved PO','PO ខែមុន'):L.src==='recv'?L3('上月收貨（沒有 PO 紀錄）','last month receipts','ការទទួលខែមុន'):L3('上月沒有資料','no data last month','គ្មានទិន្នន័យ');
+    let h=`<div style="margin:2px 0 10px;padding:10px;border-radius:14px;background:var(--bg2);border:1px solid var(--border)">
+      <div style="font-weight:800;font-size:13px;margin-bottom:6px">📊 ${L3('跟上個月比','Compared with last month','ប្រៀបធៀបខែមុន')} <span style="font-weight:600;color:var(--text2);font-size:11px">（${lastLab} · ${srcLab}）</span></div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        ${card('🧾',L3('品項','Items','មុខ'),items.length,L3('上月 ','last ','ខែមុន ')+Object.keys(last).length+(L.src?'':''),'#2563eb')}
+        ${card('📦',L3('總數量','Total qty','បរិមាណ'),qNow,L3('上月同品項 ','same items last month ','')+qLast+' · '+diff(qNow,qLast),qNow>qLast?'#dc2626':'#16a34a')}
+        ${card('💵',L3('金額 USD','Amount USD','ទឹកប្រាក់'),priced?'$'+aNow.toFixed(2):'—',priced?(L3('上月 ','last ','')+'$'+aLast.toFixed(2)+' · '+diff(aNow,aLast)+' · '+priced+'/'+items.length+L3(' 項有單價',' priced','')):L3('還沒填單價：設定單位時可填','No unit prices yet (add in unit editor)',''),'#7c3aed')}
+        ${card('📅',L3('平均每天','Per day','ក្នុងមួយថ្ងៃ'),(qNow/days).toFixed(1),L3('本月 ','this month ','')+days+L3(' 天',' days','')+(priced?' · $'+(aNow/days).toFixed(2)+L3('/天','/day',''):''),'#0891b2')}
+      </div>`;
+    const chip=(i,t,col)=>`<span style="display:inline-flex;align-items:center;gap:4px;margin:2px;padding:2px 8px;border-radius:999px;background:${col}18;color:${col};font-size:11.5px;font-weight:700">${IPH(i,'',16)} ${IN(i)}${t?' '+t:''}</span>`;
+    if(neu.length)h+=`<div style="margin-top:8px"><b style="color:#d97706">🆕 ${L3('新增品項（上月沒買）','New this month','មុខថ្មី')} ${neu.length}</b><div>${neu.map(i=>chip(i,'',"#d97706")).join('')}</div></div>`;
+    if(up.length)h+=`<div style="margin-top:6px"><b style="color:#dc2626">🔺 ${L3('比上月多','More than last month','ច្រើនជាងខែមុន')} ${up.length}</b><div>${up.sort((a,b)=>b[1]-a[1]).map(([i,d])=>chip(i,'+'+d,"#dc2626")).join('')}</div></div>`;
+    if(down.length)h+=`<div style="margin-top:6px"><b style="color:#16a34a">🔻 ${L3('比上月少','Less than last month','តិចជាងខែមុន')} ${down.length}</b><div>${down.sort((a,b)=>b[1]-a[1]).map(([i,d])=>chip(i,'−'+d,"#16a34a")).join('')}</div></div>`;
+    if(gone.length)h+=`<div style="margin-top:6px"><b style="color:#64748b">➖ ${L3('上月有、這次沒買','Bought last month, not now','ខែមុនមាន ខែនេះអត់')} ${gone.length}</b><div style="font-size:11.5px;color:var(--text2)">${gone.slice(0,30).join('、')}</div></div>`;
+    return h+'</div>';
+  }catch(e){console.warn('poCompare',e);return ''}
+}
+function renderModalBody(){window.__poLM=null;
   document.getElementById("mtitle").textContent=L3("📋 採購清單預覽","📋 Order Preview","📋 មើលបញ្ជីទិញជាមុន");
   const poTag=poNumber?`  ·  ${poNumber}`:"";
   document.getElementById("mmeta").textContent=`${MN(curMonth)} ${YEAR} · ${totalN()} ${L3("項","items","មុខ")} · ${poStatus.toUpperCase()}${poTag}`;
@@ -2639,11 +2678,14 @@ function renderModalBody(){
           <div style="font-size:10px;color:var(--text2)"></div>
           ${o.note?`<div style="font-size:10px;color:var(--text3)">${o.note}</div>`:""}
         </div>
+        ${(()=>{const LM=window.__poLM||(window.__poLM=poLastMonthMap());const k1=String(item.name||'').trim().toLowerCase(),k2=String(item.cn||'').trim().toLowerCase();const lq=LM.M[k1]!=null?LM.M[k1]:LM.M[k2];const pr=+(itemSettings[item.id]&&itemSettings[item.id].price)||0;
+          const tag=lq==null?`<span style="color:#d97706;font-weight:800">🆕</span>`:o.qty>lq?`<span style="color:#dc2626">▲ ${L3('上月','last','')} ${lq}</span>`:o.qty<lq?`<span style="color:#16a34a">▼ ${L3('上月','last','')} ${lq}</span>`:`<span style="color:#64748b">＝ ${L3('上月','last','')} ${lq}</span>`;
+          return `<div style="text-align:right;font-size:10.5px;line-height:1.3;margin-right:6px">${tag}${pr?`<div style="color:#7c3aed">$${(o.qty*pr).toFixed(2)}</div>`:''}</div>`})()}
         <div class="mqty" style="background:${d.color}22;border-color:${d.color}55;color:${d.color}">${o.qty} ${unit}</div>
       </div>`;
     });
   });
-  document.getElementById("mlist").innerHTML=html;
+  document.getElementById("mlist").innerHTML=poCompareHtml()+html;
 
   // Approval
   const RC2={applicant:{label:"申請人",en:"Applicant",km:"អ្នកស្នើសុំ",color:"var(--blue)"},
