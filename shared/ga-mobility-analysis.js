@@ -16,6 +16,7 @@ function users(r){
     if(/\b(?:take|back|from|go|to|staff|admin|guest|visitor|customer|airport|bank|city)\b/i.test(t)||/\d/.test(t)){bad=true;return;}
     t.split(' ').filter(w=>w.length>1).forEach(w=>out.push(cap(w)));
   });
+  if(out.length>1&&out.indexOf('Boss')>=0)out.splice(out.indexOf('Boss'),1); /* 「Mr X; boss」同一趟不重複算 */
   if(bad&&!out.length)return {names:[],unresolved:raw};
   const unique=new Map();out.forEach(p=>{if(!unique.has(key(p)))unique.set(key(p),p);});
   return {names:[...unique.values()],unresolved:bad?raw:''};
