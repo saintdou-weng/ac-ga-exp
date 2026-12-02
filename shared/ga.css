@@ -250,3 +250,7 @@ body{margin:0;background:var(--ga-bg);color:var(--ga-txt);
   body{background:#fff}
 }
 
+
+/* 2026-12-02 Paul（手機柴油頁分頁字疊在一起）：分頁不准被擠窄，字多就整排左右滑 */
+.tabs>.tab,#tabBar>.tab{flex:0 0 auto!important;min-width:max-content!important;width:auto!important;max-width:none!important;white-space:nowrap!important;overflow:visible!important}
+.tabs,#tabBar{overflow-x:auto!important;overflow-y:hidden;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
