@@ -1,7 +1,7 @@
 /* GA EXP visual-only layer */
 (function visual(){
 'use strict';const w=window,d=document,H=d.documentElement;if(w.GAExpVisual||!location.pathname.includes('/ac-ga-exp/')||new URLSearchParams(location.search).get('gv')==='off'||w.top!==w.self)return;
-const K='ac_ga_exp_visual_v1',D={on:true,speed:.25,depth:3,mode:'loop',seconds:10},A={on:[true,false],speed:[.15,.25,.35,.5,.75,1,1.5,2],depth:[0,1,2,3],mode:['loop','ambient','static'],seconds:[5,10,15,20,30,45,60,120]},rm=matchMedia('(prefers-reduced-motion: reduce)');
+const K='ac_ga_exp_visual_v1',D={on:false,speed:.25,depth:0,mode:'loop',seconds:10},A={on:[true,false],speed:[.15,.25,.35,.5,.75,1,1.5,2],depth:[0,1,2,3],mode:['loop','ambient','static'],seconds:[5,10,15,20,30,45,60,120]},rm=matchMedia('(prefers-reduced-motion: reduce)');
 function load(){let p={...D};try{let v=JSON.parse(localStorage.getItem(K)||'{}');for(let k in A)if(A[k].includes(v[k]))p[k]=v[k]}catch(_){}return p}
 let p=load(),timer=0,queueId=0;const L=(z,e,k)=>w.GA?.lang==='en'?e:w.GA?.lang==='km'?k:z,B=(z,e,k)=>w.GA?.lang==='km'?k+' / '+e:z+' / '+e,active=()=>p.on&&!rm.matches&&!d.hidden;
 let st=d.createElement('style');st.textContent=`
