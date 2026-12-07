@@ -4,7 +4,7 @@
  * 刪除採 tombstone(_del)，多台裝置同步時不會「刪了又回來」。 */
 (function(g){
 var GR_BASE=(function(){try{var c=document.currentScript;return c&&c.src?c.src.replace(/[^\/?#]*([?#].*)?$/,''):'shared/'}catch(e){return 'shared/'}})(),GR_LOADED={};
-function grLoad(n){var u=GR_BASE+n+'?v=20261129a';return GR_LOADED[u]||(GR_LOADED[u]=new Promise(function(res,rej){var s=document.createElement('script');s.src=u;s.onload=res;s.onerror=function(){delete GR_LOADED[u];rej(new Error('load '+n))};document.head.appendChild(s)}))}
+function grLoad(n){var u=GR_BASE+n+'?v='+(n==='vrt-photo-std-v1.js'||n==='vrt-object-photo-v1.js'?'20261207.2':'20261129a');return GR_LOADED[u]||(GR_LOADED[u]=new Promise(function(res,rej){var s=document.createElement('script');s.src=u;s.onload=res;s.onerror=function(){delete GR_LOADED[u];rej(new Error('load '+n))};document.head.appendChild(s)}))}
 function grL(zh,en,km){var l=(typeof LANG==='function'?LANG():'zh');return l==='en'?en:l==='km'?(km||en):zh}
 'use strict';
 if(g.GAReg)return;
@@ -139,7 +139,7 @@ function mount(el,cfg){
   var ov=sheet('📄 '+esc(r.code),body);if(g.ItemLinks){ItemLinks.load().then(function(){var b=ov.querySelector('#gr-il');if(b&&document.body.contains(ov))b.innerHTML=ItemLinks.html([r.code],cfg.tool)})}
   loadQR().then(function(){var im=ov.querySelector('.gr-qr img');if(im)im.src=qrUrl(qrText(r))}).catch(function(){});
   ov.addEventListener('click',function(e){var z=e.target.closest('[data-zoom]');if(z){zoom(z.src);return}var a=e.target.closest('[data-a]');if(!a)return;var k=a.dataset.a;
-   if(k==='phstd'){grLoad('vrt-photo-std-v1.js').then(function(){ov.remove();VRTPhotoStd.manage(r,{title:grL('照片','Photos','រូបថត'),code:r.code,L:grL,max:3,compress:shrink,onChange:function(){r.updatedAt=now();save();render()},onImport:grImport})}).catch(function(){alert('photo tool failed to load')});return}
+   if(k==='phstd'){grLoad('vrt-photo-std-v1.js').then(function(){ov.remove();VRTPhotoStd.manage(r,{title:grL('照片','Photos','រូបថត'),code:r.code,L:grL,max:3,compress:shrink,onChange:function(){r.updatedAt=now();save();render()},onImport:String(cfg.tool).indexOf('ga_facility')===0?grSmartImport:grImport})}).catch(function(){alert('photo tool failed to load')});return}
    if(k==='edit'){ov.remove();openForm(r)}
    else if(k==='dup'){ov.remove();var c=JSON.parse(JSON.stringify(r));delete c.id;c.code='';openForm(c,true)}
    else if(k==='lbl')printLabels([r]);
@@ -182,6 +182,9 @@ function mount(el,cfg){
  function printLabels(rs){loadQR().then(function(){var w=g.open('','_blank');if(!w){alert(''+T('請允許彈出視窗')+'');return}
   w.document.write('<html><head><meta charset="utf-8"><title>QR '+T('標籤')+'</title><style>body{font-family:sans-serif;margin:8mm}.g{display:grid;grid-template-columns:repeat(3,1fr);gap:4mm}.l{border:1px dashed #999;padding:3mm;display:flex;gap:3mm;align-items:center;page-break-inside:avoid}.l img{width:26mm;height:26mm}.c{font:800 15px monospace}.n{font-size:11px;margin-top:1mm}.s{font-size:9px;color:#555;margin-top:1mm}</style></head><body><div class="g">'+rs.map(function(r){return '<div class="l"><img src="'+qrUrl(qrText(r))+'"><div><div class="c">'+esc(r.code)+'</div><div class="n">'+esc(r.name||r.sub||'')+'</div><div class="s">'+esc(catName(r.cat))+(r.loc?' · '+esc(r.loc):'')+'</div><div class="s">VRT '+esc(cfg.short||'')+'</div></div></div>'}).join('')+'</div><script>setTimeout(function(){print()},400)<\/script></body></html>');w.document.close()})}
  /* ---------- import / export ---------- */
+ function grSmartImport(){Promise.all([grLoad('vrt-photo-std-v1.js'),grLoad('vrt-photo-import-v1.js'),grLoad('vrt-object-photo-v1.js')]).then(function(){return VRTObjectPhoto.open({L:grL,title:grL('設備工具智慧拍照','Smart equipment/tool photo','ថតរូបឧបករណ៍')+' · '+(cfg.file||''),items:live,keyOf:r=>r.code,labelOf:r=>r.name||r.sub||'',maxW:1024,
+    newCodeOf:ts=>{const hits=new Set();for(const t of ts)for(const m of String(t).toUpperCase().matchAll(/(?:^|[^A-Z0-9])((?:GEQ|GTL|GGA|AOA|AHA)[\s_-]*\d{1,5})(?![A-Z0-9])/g))hits.add(m[1].replace(/[\s_-]/g,''));return hits.size===1?[...hits][0]:'';},
+    apply:(r,d,role,note)=>{const p=VRTObjectPhoto.plan(r,d,role,note,3);if(p.changed)Object.assign(r,p.item,{updatedAt:now()});return p.changed;},done:(n,processed)=>{if(processed){save();render();}},openItem:code=>{const r=byCode(code);if(r)openDetail(r.id);},create:(code,src)=>{const cat=cfg.cats.find(c=>code&&code.startsWith(c.k))?.k||(S.cat!=='all'?S.cat:cfg.cats[0].k);openForm({cat,code:code||genCode(cat),qty:1,status:'ok',photos:[src]},true);}})}).catch(e=>alert(e.message||e))}
  function grImport(){Promise.all([grLoad('vrt-photo-std-v1.js'),grLoad('vrt-photo-import-v1.js')]).then(function(){return grLoad('vrt-photo-chart-v1.js')}).then(function(){
    VRTPhotoChart.open({L:grL,title:grL('照片匯入','Photo import','នាំចូលរូប')+' · '+(cfg.file||''),items:function(){return S.rows.filter(function(x){return !x._del})},keyOf:function(r){return r.code},labelOf:function(r){return r.name||r.sub||''},maxW:1280,
     apply:function(r,d,x){var ok=VRTPhotoStd.add(r,d,{max:3,stage:x&&x.stage,old:x&&x.old});if(ok)r.updatedAt=now();return ok},done:function(n){if(n){save();render()}}})}).catch(function(){alert('photo tool failed to load')})}
@@ -214,7 +217,7 @@ function mount(el,cfg){
  var fi=el.querySelector('input[type=file]');S.fi=fi;fi.addEventListener('change',function(){if(fi.files[0])importX(fi.files[0]);fi.value=''});
  }
  shell();
- el.addEventListener('click',function(e){var t=e.target.closest('[data-t]');if(t){var k=t.dataset.t;if(k==='add')openForm();else if(k==='imp')S.fi.click();else if(k==='exp')exportX();else if(k==='phimp')grImport();else if(k==='phexp')grExport();else if(k==='lbl'){var rs=filtered(S.cat,S.q);if(!rs.length)return alert(''+T('沒有可印的項目')+'');if(rs.length>60&&!confirm(''+T('要印')+' '+rs.length+' '+T('張標籤？')+''))return;printLabels(rs)}else if(k==='sync')pull(false).then(function(){return push(false)});return}
+ el.addEventListener('click',function(e){var t=e.target.closest('[data-t]');if(t){var k=t.dataset.t;if(k==='add')openForm();else if(k==='imp')S.fi.click();else if(k==='exp')exportX();else if(k==='phimp')(String(cfg.tool).indexOf('ga_facility')===0?grSmartImport:grImport)();else if(k==='phexp')grExport();else if(k==='lbl'){var rs=filtered(S.cat,S.q);if(!rs.length)return alert(''+T('沒有可印的項目')+'');if(rs.length>60&&!confirm(''+T('要印')+' '+rs.length+' '+T('張標籤？')+''))return;printLabels(rs)}else if(k==='sync')pull(false).then(function(){return push(false)});return}
   var kc=e.target.closest('[data-kc]');if(kc){openList(kc.dataset.kc);return}
   var ch=e.target.closest('[data-ch]');if(ch){S.cat=ch.dataset.ch;render();return}
   var lk=e.target.closest('[data-lk]');if(lk&&!lk.closest('.gr-ov')){openList(lk.dataset.lk);return}
