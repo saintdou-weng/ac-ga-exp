@@ -33,7 +33,7 @@ function monthsBack(m,n){var a=[];for(var i=n-1;i>=0;i--)a.push(monthAdd(m,-i));
 /* 時數：數字＝小時；"H:MM" → 小時 */
 function hoursOf(v){if(typeof v==='number')return isFinite(v)?v:0;var s=String(v==null?'':v).trim();var m=s.match(/^(\d+):(\d{2})(?::(\d{2}))?$/);if(m)return +m[1]+m[2]/60+(+(m[3]||0))/3600;return num(s)}
 function hm(h){if(h==null||!isFinite(h)||h<=0)return '—';var mins=Math.round(h*60);return Math.floor(mins/60)+':'+p2(mins%60)}
-function tMin(s){var m=String(s||'').match(/^(\d{1,2}):(\d{2})/);return m?(+m[1])*60+(+m[2]):null}
+function tMin(s){var m=String(s||'').match(/^([01]?\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?$/);return m?(+m[1])*60+(+m[2])+(+(m[3]||0))/60:null}
 function spanHours(a,b){var x=tMin(a),y=tMin(b);if(x==null||y==null)return 0;var d=y-x;if(d<0)d+=1440;return d/60}
 function unitKey(c){return String(c==null?'':c).toUpperCase().replace(/[^A-Z0-9]/g,'').replace(/^0+(?=\d)/,'')}
 function genKey(m){var s=String(m==null?'':m).trim();if(/[\/,&+、，]/.test(s))return '?';return unitKey(s)||'?'}
@@ -57,7 +57,7 @@ function loadScript(src,test){return new Promise(function(res,rej){if(test())ret
 var syncLoad=null;function needSync(){if(g.GASmartSync)return Promise.resolve();return syncLoad||(syncLoad=loadScript(BASE+'ga-smart-sync.js?v=3.9.31',function(){return !!g.GASmartSync}))}
 var xlLoad=null;function needXL(){if(g.XLSX)return Promise.resolve();return xlLoad||(xlLoad=loadScript(BASE+'xlsx.full.min.js',function(){return !!g.XLSX}))}
 var scanLoad=null;
-function needScan(){return g.VRTLogScan?Promise.resolve(g.VRTLogScan):(scanLoad||(scanLoad=loadScript(BASE+'vrt-log-scan.js?v=20261207.1',function(){return !!g.VRTLogScan}).then(function(){return g.VRTLogScan}).catch(function(e){scanLoad=null;throw e})))}
+function needScan(){return g.VRTLogScan?Promise.resolve(g.VRTLogScan):(scanLoad||(scanLoad=loadScript(BASE+'vrt-log-scan.js?v=20261208.2',function(){return !!g.VRTLogScan}).then(function(){return g.VRTLogScan}).catch(function(e){scanLoad=null;throw e})))}
 
 
 /* ───────── 資料倉（本機＋雲端同步；跟工務設備登記簿同一套做法） ───────── */
@@ -344,7 +344,7 @@ function mount(el,opt){opt=opt||{};
   ACT.madd=function(){editMaint(kind,null)};ACT.medit=function(a){editMaint(kind,USE.get(a.dataset.id))}}
  function barRows(pairs,color){pairs.sort(function(a,b){return b[1]-a[1]});var mx=pairs.length?pairs[0][1]||1:1;return pairs.map(function(p){return '<div class="br"><span>'+esc(p[0])+'</span><span class="bt"><i style="width:'+Math.max(3,p[1]/mx*100)+'%;--c:'+color+'"></i></span><span class="bv">'+hm(p[1])+'</span></div>'}).join('')}
  function unitOpts(kind,cur){var o=units(kind).map(function(u){return [u.code,u.code+(u.name?' · '+u.name:'')]});if(cur&&!o.some(function(x){return unitKey(x[0])===unitKey(cur)}))o.unshift([cur,cur]);if(!o.length)o=[['','—']];return o}
- function editUse(kind,r){var isNew=!r,prior=S.lastUse[kind];r=r?JSON.parse(JSON.stringify(r)):{t:kind,date:prior?.date||S.day,unit:prior?.unit||(units(kind)[0]||{}).code||'',dept:prior?.dept||'',operator:prior?.operator||'',emp:prior?.emp||'',trips:kind==='fk'?1:'',reason:kind==='gen'?'cut':''};r.photos=r.photos||[];
+ function editUse(kind,r){var isNew=!r,prior=S.lastUse[kind],quick=kind==='gen'&&opt.security&&(isNew||!!(r.start&&r.end));r=r?JSON.parse(JSON.stringify(r)):{t:kind,date:prior?.date||S.day,unit:prior?.unit||(units(kind)[0]||{}).code||'',dept:prior?.dept||'',operator:prior?.operator||'',emp:prior?.emp||'',trips:kind==='fk'?1:'',reason:kind==='gen'&&!quick?'cut':''};r.photos=r.photos||[];
   var F=kind==='fk'?[
     {row:[{k:'date',label:t('日期','Date','កាលបរិច្ឆេទ'),type:'date',req:1},{k:'unit',label:t('哪一台','Forklift','ឡានស្ទូច'),type:'select',opts:unitOpts('fk',r.unit)}]},
     {row:[{k:'dept',label:t('使用部門','Department','ផ្នែក'),list:'gu-depts',ph:'W/H',req:1},{k:'operator',label:t('操作人','Operator','អ្នកបើក')}]},{k:'emp',label:t('操作人工號','Operator ID','លេខបុគ្គលិក')},
@@ -357,16 +357,29 @@ function mount(el,opt){opt=opt||{};
     {row:[{k:'reason',label:t('原因','Reason','មូលហេតុ'),type:'select',opts:REASONS.map(function(x){return [x[0],t(x[1],x[2],x[3])]})},{k:'kw',label:t('負載 kW','Load kW','បន្ទុក kW'),type:'number'}]},
     {row:[{k:'m0',label:t('小時錶 起','Hour meter start','ម៉ែត្រចាប់ផ្តើម'),type:'number'},{k:'m1',label:t('小時錶 迄','Hour meter end','ម៉ែត្របញ្ចប់'),type:'number'}]},
     {row:[{k:'emp',label:t('操作人工號','Operator ID','លេខបុគ្គលិក')},{k:'operator',label:t('操作人','Operator','អ្នកបើក')}]},{k:'note',label:t('備註','Note','កំណត់ចំណាំ')}];
+  if(quick){
+    F=F.slice(0,2);
+    F[1].row=F[1].row.slice(0,2);
+  }
   var ov=sheet((isNew?'➕ ':'✏️ ')+KINDS[kind].ic+' '+(kind==='fk'?t('叉車使用','Forklift use','ការប្រើឡានស្ទូច'):t('發電機運轉','Generator run','ម៉ាស៊ីនភ្លើងដំណើរការ')),
-   '<datalist id="gu-depts">'+deptList().map(function(d){return '<option value="'+esc(d)+'">'}).join('')+'</datalist>'+formHtml(F,r)+'<div class="gu-hint">'+t('時數留空會用「結束−開始」算；有填錶數起迄就以錶數為準。','Leave Hours empty to use End − Start; when both meter readings are filled the meter difference is used.','ទុកម៉ោងទទេ នោះគណនាពី បញ្ចប់ − ចាប់ផ្តើម។')+'</div><div class="gu-f"><label>📷 '+t('照片（錶數、表單，最多 2 張）','Photos (meter / form, max 2)','រូបថត (អតិបរមា ២)')+'</label><div data-pw></div></div>'+(r.docId?'<div class="gu-ac"><button class="gu-b" data-doc>📎 '+t('看原始表單','View source form','មើលទម្រង់ដើម')+'</button></div>':'')+
+   '<datalist id="gu-depts">'+deptList().map(function(d){return '<option value="'+esc(d)+'">'}).join('')+'</datalist>'+formHtml(F,r)+(quick?'<div class="gu-hint">'+t('關機時間早於開機時間時，計到隔天。','A stop time earlier than the start is on the following day.','ម៉ោងបិទមុនម៉ោងបើក គិតជាថ្ងៃបន្ទាប់។')+'</div>':'<div class="gu-hint">'+t('時數留空會用「結束−開始」算；有填錶數起迄就以錶數為準。','Leave Hours empty to use End − Start; when both meter readings are filled the meter difference is used.','ទុកម៉ោងទទេ នោះគណនាពី បញ្ចប់ − ចាប់ផ្តើម។')+'</div>')+'<div class="gu-f"><label>📷 '+t('照片（錶數、表單，最多 2 張）','Photos (meter / form, max 2)','រូបថត (អតិបរមា ២)')+'</label><div data-pw></div></div>'+(r.docId?'<div class="gu-ac"><button class="gu-b" data-doc>📎 '+t('看原始表單','View source form','មើលទម្រង់ដើម')+'</button></div>':'')+
    '<div class="gu-ac">'+(r.emp?'<a class="gu-b" href="https://saintdou-weng.github.io/psjhr/#empno-'+encodeURIComponent(r.emp)+'" target="_blank" rel="noopener">PSJHR ↗</a>':'')+'<button class="gu-b p" data-save>💾 '+t('儲存','Save','រក្សាទុក')+'</button>'+(isNew?'<button class="gu-b" data-save2>💾➕ '+t('儲存並再記一筆','Save & add another','រក្សាទុក ហើយបន្ថែមទៀត')+'</button>':'<button class="gu-b r" data-del>🗑 '+t('刪除','Delete','លុប')+'</button>')+'</div>');
   var pw=ov.querySelector('[data-pw]');function drawP(){pw.innerHTML=photosHtml(r.photos,2)}drawP();bindPhotos(pw,r.photos,2,560,drawP);
-  function doSave(again){readForm(ov,r);if(!/^\d{4}-\d{2}-\d{2}$/.test(r.date)){toast(t('請填日期','Please enter the date','សូមបញ្ចូលកាលបរិច្ឆេទ'),'err');return}
+  ov.querySelectorAll('input[type="time"]').forEach(input=>input.step='1');
+  function doSave(again){readForm(ov,r);
+   if(quick&&(!r.unit||tMin(r.start)==null||tMin(r.end)==null||spanHours(r.start,r.end)<=0)){
+     toast(t('請選機號並填寫開機、關機時間','Choose a unit and enter both start and stop times','ជ្រើសលេខម៉ាស៊ីន រួចបំពេញម៉ោងបើក និងបិទ'),'err');return;
+   }
+   if(quick&&isNew){r.hours='';}
+if(!/^\d{4}-\d{2}-\d{2}$/.test(r.date)){toast(t('請填日期','Please enter the date','សូមបញ្ចូលកាលបរិច្ឆេទ'),'err');return}
    if(kind==='fk'&&!r.dept){toast(t('請填使用部門','Please enter the department','សូមបញ្ចូលផ្នែក'),'err');return}
    if(!(useOf(kind,r)>0)&&!(kind==='fk'&&num(r.trips)>0)){toast(t('請填開始／結束時間、時數或錶數','Enter start/end time, hours or meter readings','សូមបញ្ចូលម៉ោង ឬម៉ែត្រ'),'err');return}
    if(ov.saving)return;
    ov.saving=true;
    return needScan().then(async function(scan){
+     if(r.id&&USE.live(kind).some(other=>other.id!==r.id&&useKey(other)===useKey(r))){
+       toast(t('相同機台使用紀錄已存在','Matching usage entry already exists','កំណត់ត្រាមានរួច'),'err');return;
+     }
      if(!r.id){
        const added=scan.plan([r],USE.rows.filter(x=>x.t===kind),useKey,'U-'+kind+'-');
        if(!added.length){toast(t('相同機台使用紀錄已存在','Matching usage entry already exists','កំណត់ត្រាមានរួច'),'err');return;}
@@ -417,7 +430,9 @@ function mount(el,opt){opt=opt||{};
  function useKey(r){
    if(!r.t||!r.date||!unitKey(r.unit))return '';
    const S=g.VRTLogScan,actor=S.token(String(r.emp||'').replace(/^0+(?=\d)/,'')||r.operator);
-   return JSON.stringify([r.t,r.date,unitKey(r.unit),r.start||'',r.end||'',actor,S.token(r.dept),
+   const start=S.time(r.start,true),end=S.time(r.end,true);
+   if(r.t==='gen'&&start&&end)return JSON.stringify([r.t,r.date,unitKey(r.unit),start,end]);
+   return JSON.stringify([r.t,r.date,unitKey(r.unit),start,end,actor,S.token(r.dept),
     r.start||r.end?'':r.hours===''||r.hours==null?'':num(r.hours),
     r.m0===''||r.m0==null?'':num(r.m0),r.m1===''||r.m1==null?'':num(r.m1),
     r.start||r.end?'':num(r.trips)||0,r.start||r.end?'':S.token(r.purpose||r.reason)]);
@@ -429,13 +444,13 @@ function mount(el,opt){opt=opt||{};
     const numbers=new Set(['hours','m0','m1','trips','kw']);
     const keys=COLS[kind].map(([key,zh,en,km])=>{
       const extra={date:H.date,unit:[...ALIAS.unit,'Machine No','Equipment No','發電機號','叉車號','機台號'],
-        emp:H.emp,operator:[...ALIAS.operator,...H.name],start:[...ALIAS.start,...H.tout,'Start time'],end:[...ALIAS.end,...H.tin,'End time'],reason:[...H.reason,...ALIAS.reason]};
+        emp:H.emp,operator:[...ALIAS.operator,...H.name],start:[...ALIAS.start,...H.tout,'Start time','Start','開機','開機時間'],end:[...ALIAS.end,...H.tin,'End time','Stop','Stop time','關機','關機時間'],reason:[...H.reason,...ALIAS.reason]};
       return field(key,t(zh,en,km),[zh,en,km,zh+' '+en,...(extra[key]||ALIAS[key]||[])],
         key==='date'?'date':key==='start'||key==='end'?'time':numbers.has(key)?'number':'text',
-        key==='unit'?{list:()=>allowed}:key==='dept'?{list:deptList}:key==='reason'?{options:REASONS.map(x=>[x[0],t(x[1],x[2],x[3])])}:{});
+        (key==='start'||key==='end')?{preserveSeconds:true}:key==='unit'?{list:()=>allowed}:key==='dept'?{list:deptList}:key==='reason'?{options:REASONS.map(x=>[x[0],t(x[1],x[2],x[3])])}:{});
     });
     function normalize(o){
-      const r={...o,t:kind,date:scan.date(o.date),start:scan.time(o.start),end:scan.time(o.end)};
+      const r={...o,t:kind,date:scan.date(o.date),start:scan.time(o.start,true),end:scan.time(o.end,true)};
       const unit=unitOf(kind,r.unit);if(unit)r.unit=unit.code;
       numbers.forEach(k=>{if(r[k]!=null&&r[k]!=='')r[k]=Number(r[k]);});
       if(kind==='fk'&&!(r.trips>0)&&(useOf(kind,r)>0||r.dept||r.purpose))r.trips=1;
@@ -453,8 +468,8 @@ function mount(el,opt){opt=opt||{};
       blank:()=>({date:S.day,unit:S.lastUse[kind]?.unit||''}),
       hasData:o=>['start','end','m0','m1','hours','trips','dept','operator','emp','purpose','reason','kw','note'].some(k=>o[k]),
       prepare:o=>[normalize({...o,hours:o.hours==null||o.hours===''?'':typeof o.hours==='number'?o.hours:hoursOf(o.hours)})],
-      normalize,valid:r=>!!(r.date&&r.unit&&(useOf(kind,r)>0||kind==='fk'&&r.trips>0&&(r.dept||r.purpose||r.operator||r.emp))),
-      invalid:t('請補齊日期、機台及起訖時間／時數／錶數或使用次數。','Enter date, unit and times, hours, meter readings or forklift trips.','បញ្ចូលថ្ងៃ គ្រឿង និងម៉ោង ឬចំនួនដងប្រើ។'),loadExcel:needXL,
+      normalize,valid:r=>!!(r.date&&r.unit&&(kind==='gen'&&opt.security?spanHours(r.start,r.end)>0:useOf(kind,r)>0||kind==='fk'&&r.trips>0&&(r.dept||r.purpose||r.operator||r.emp))),
+      invalid:kind==='gen'&&opt.security?t('請補齊日期、機號及開機、關機時間。','Complete the date, generator number and start and stop times.','បំពេញថ្ងៃ លេខម៉ាស៊ីន និងម៉ោងបើកបិទ។'):t('請補齊日期、機台及起訖時間／時數／錶數或使用次數。','Enter date, unit and times, hours, meter readings or forklift trips.','បញ្ចូលថ្ងៃ គ្រឿង និងម៉ោង ឬចំនួនដងប្រើ។'),loadExcel:needXL,
       commit:async(batch,file)=>{
         const employees=await scan.staff(),docs=new Map(),items=batch.map(({row,page})=>{
           const emp=employees.get(scan.staffId(row.emp));if(emp){row.operator=row.operator||emp.name;row.dept=row.dept||emp.dept;}

@@ -20,16 +20,18 @@
     const stamp=new Date(Date.UTC(a[0],a[1]-1,a[2])).toISOString().slice(0,10);
     return stamp===out?out:'';
   }
-  function time(value) {
-    if(typeof value==='number' && value>=0 && value<1) {
-      const mins=Math.round(value*1440)%1440;
-      return pad(Math.floor(mins/60))+':'+pad(mins%60);
+  function time(value, exact=false) {
+    if(typeof value==='number'&&value>=0&&value<1){
+      const total=Math.round(value*(exact?86400:1440))%(exact?86400:1440);
+      const mins=exact?Math.floor(total/60):total;
+      return pad(Math.floor(mins/60))+':'+pad(mins%60)+(exact&&total%60?':'+pad(total%60):'');
     }
     const s=normalize(value);
-    const m=s.match(/^(\d{1,2})\s*[:.hH]\s*(\d{2})(?::\d{2})?\s*([ap]m)?$/i)||s.match(/^(\d{2})(\d{2})$/);
-    if(!m||+m[2]>59||+m[1]>(m[3]?12:23)||m[3]&&+m[1]===0)return '';
-    const h=m[3]?(+m[1]%12)+(/^p/i.test(m[3])?12:0):+m[1];
-    return pad(h)+':'+m[2];
+    const m=s.match(/^(\d{1,2})\s*[:.hH]\s*(\d{2})(?::(\d{2}))?\s*([ap]m)?$/i)||
+      s.match(/^(\d{2})(\d{2})$/);
+    if(!m||+m[2]>59||+m[3]>59||+m[1]>(m[4]?12:23)||m[4]&&+m[1]===0)return '';
+    const h=m[4]?(+m[1]%12)+(/^p/i.test(m[4])?12:0):+m[1];
+    return pad(h)+':'+m[2]+(exact&&+m[3]?':'+m[3]:'');
   }
   function period(day,mode) {
     const d=new Date(day+'T12:00:00Z');
@@ -42,15 +44,21 @@
     return [day,day];
   }
   function fieldsMap(cells,fields) {
-    const map={};
-    cells.forEach((c,i)=>{
-      const s=token(c.value);
-      const f=s&&fields.find(f=>{
-        const aliases=f.alias.map(token);
-        return aliases.includes(s)||aliases.some(a=>a&&s.startsWith(a)&&aliases.includes(s.slice(a.length)));
-      });
-      if(f&&map[f.key]==null)map[f.key]=i;
-    });
+    const map={},columns=fields.map(field=>({key:field.key,aliases:field.alias.map(token)}));
+    const find=value=>value&&columns.find(f=>f.aliases.includes(value)||
+      f.aliases.some(a=>a&&value.startsWith(a)&&f.aliases.includes(value.slice(a.length))));
+    for(let i=0;i<cells.length;i++){
+      const first=i,current=cells[i],next=cells[i+1],value=token(current.value);
+      // Column headers such as "Employee ID" can be two OCR words. Anchor
+      // the match at the first word, where the values below the heading start.
+      let f;
+      if(next&&Number.isFinite(current.right)&&next.x-current.right<=Math.min(next.h,current.h)*1.15){
+        f=find(value+token(next.value));
+        if(f)i++;
+      }
+      if(!f)f=find(value);
+      if(f&&map[f.key]==null)map[f.key]=first;
+    }
     return map;
   }
   function tableRows(lines,options) {
@@ -181,7 +189,7 @@
     return c.toDataURL('image/jpeg',0.72);
   }
   function pdfText(items) {
-    return wordLines(items.filter(x=>x.str&&x.transform).map(x=>({
+    return wordLines(items.filter(x=>txt(x.str)&&x.transform).map(x=>({
       value:x.str,x:x.transform[4],right:x.transform[4]+x.width,y:-x.transform[5],h:x.height||10
     })));
   }
@@ -293,7 +301,7 @@
           const attr=' data-field="'+esc(f.key)+'" style="display:block;width:100%;box-sizing:border-box;font:inherit"';
           if(f.options)return '<label>'+esc(f.label)+'<select'+attr+'>'+[['','—'],...f.options].map(([v,label])=>'<option value="'+esc(v)+'" '+(v===value?'selected':'')+'>'+esc(label)+'</option>').join('')+'</select></label>';
           const id='vrt-scan-'+f.key;
-          return '<label>'+esc(f.label)+'<input type="'+esc(f.type||'text')+'"'+attr+(f.type==='number'?' step="any"':'')+(list.length?' list="'+esc(id)+'"':'')+' value="'+esc(value)+'"></label>';
+          return '<label>'+esc(f.label)+'<input type="'+esc(f.type||'text')+'"'+attr+(f.type==='number'?' step="any"':f.type==='time'&&f.preserveSeconds?' step="1"':'')+(list.length?' list="'+esc(id)+'"':'')+' value="'+esc(value)+'"></label>';
         }).join('')+'<button type="button" data-remove>'+esc(L('刪除此列','Remove row','លុបជួរនេះ'))+'</button>';
         section.querySelector('[data-rows]').append(card);
       }

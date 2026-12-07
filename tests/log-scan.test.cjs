@@ -44,3 +44,13 @@ test('repeat imports do not create duplicates after an event is edited or delete
   assert.deepEqual(S.plan([r],[{...added[0],end:'09:10'}],key,'U-'),[]);
   assert.deepEqual(S.plan([r],[{id:added[0].id,_del:true}],key,'U-'),[]);
 });
+
+test('exact record times preserve minutes and seconds from both paper and Excel',()=>{
+  assert.equal(S.time('09:23:18',true),'09:23:18');
+  assert.equal(S.time('០៩:២៣:១៨',true),'09:23:18');
+  assert.equal(S.time((9*3600+23*60+18)/86400,true),'09:23:18');
+  assert.equal(S.time('9:23:18 PM',true),'21:23:18');
+  assert.equal(S.time('09:23:00',true),'09:23');
+  assert.equal(S.time('09:23:93',true),'');
+  assert.equal(S.time('09:23:18'),'09:23');
+});
