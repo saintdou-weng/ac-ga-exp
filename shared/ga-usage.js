@@ -56,7 +56,9 @@ function arr(v){if(v&&v.value!==undefined&&!Array.isArray(v))v=v.value;if(typeof
 function loadScript(src,test){return new Promise(function(res,rej){if(test())return res();var s=document.createElement('script');s.src=src;s.onload=function(){test()?res():rej(new Error('load '+src))};s.onerror=function(){rej(new Error('load '+src))};document.head.appendChild(s)})}
 var syncLoad=null;function needSync(){if(g.GASmartSync)return Promise.resolve();return syncLoad||(syncLoad=loadScript(BASE+'ga-smart-sync.js?v=3.9.31',function(){return !!g.GASmartSync}))}
 var xlLoad=null;function needXL(){if(g.XLSX)return Promise.resolve();return xlLoad||(xlLoad=loadScript(BASE+'xlsx.full.min.js',function(){return !!g.XLSX}))}
-var pdfLoad=null;function needPDF(){if(g.pdfjsLib)return Promise.resolve();return pdfLoad||(pdfLoad=loadScript('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',function(){return !!g.pdfjsLib}).then(function(){g.pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'}))}
+var scanLoad=null;
+function needScan(){return g.VRTLogScan?Promise.resolve(g.VRTLogScan):(scanLoad||(scanLoad=loadScript(BASE+'vrt-log-scan.js?v=20261207.1',function(){return !!g.VRTLogScan}).then(function(){return g.VRTLogScan}).catch(function(e){scanLoad=null;throw e})))}
+
 
 /* ───────── 資料倉（本機＋雲端同步；跟工務設備登記簿同一套做法） ───────── */
 function Store(tool,key,bucketOf){this.tool=tool;this.key=key;this.bucketOf=bucketOf;this.rows=[];this.busy=false;this.timer=0;this.onStatus=function(){};this.onChange=function(){};this.loaded=false;this.dirty=false}
@@ -264,7 +266,7 @@ function mtypeName(k){for(var i=0;i<MTYPES.length;i++)if(MTYPES[i][0]===k)return
 function mount(el,opt){opt=opt||{};
  if(!document.getElementById('gu-css')){var st=document.createElement('style');st.id='gu-css';st.textContent=CSS;document.head.appendChild(st)}
  var TABS=opt.tabs||['fk','gen','chk','set'];
- var S={tab:opt.tab&&TABS.indexOf(opt.tab)>=0?opt.tab:TABS[0],month:ymd().slice(0,7),ready:false};
+ var S={tab:opt.tab&&TABS.indexOf(opt.tab)>=0?opt.tab:TABS[0],month:ymd().slice(0,7),ready:false,day:ymd(),period:'month',unitFilter:'',personFilter:'',reasonFilter:'',limit:80,lastUse:{}};
  try{var sv=localStorage.getItem('gu_tab');if(!opt.tab&&sv&&TABS.indexOf(sv)>=0)S.tab=sv}catch(e){}
  var TAB_LBL={pass:function(){return '🪪 '+t('證件參考','Passes','ប័ណ្ណ')},fk:function(){return '🚜 '+t('叉車使用','Forklift use','ការប្រើឡានស្ទូច')},gen:function(){return '⚡ '+t('發電機運轉','Generator runs','ម៉ាស៊ីនភ្លើង')},chk:function(){return '⛽ '+t('柴油核對','Diesel check','ផ្ទៀងផ្ទាត់ប្រេង')},set:function(){return '⚙️ '+t('機台・耗油','Units & rates','គ្រឿង និងអត្រា')}};
  el.classList.add('gu');
@@ -274,45 +276,78 @@ function mount(el,opt){opt=opt||{};
  USE.onStatus=PASS.onStatus=setSt;
  function paintNav(){nav.innerHTML=TABS.map(function(k){return '<button data-tab="'+k+'" class="'+(S.tab===k?'on':'')+'">'+TAB_LBL[k]()+'</button>'}).join('');nav.style.display=TABS.length>1?'':'none'}
  nav.addEventListener('click',function(e){var b=e.target.closest('[data-tab]');if(b)show(b.dataset.tab)});
- function show(k){if(TABS.indexOf(k)<0)return;S.tab=k;try{localStorage.setItem('gu_tab',k)}catch(e){}paintNav();render()}
+ function show(k){if(TABS.indexOf(k)<0)return;if(S.tab!==k){S.unitFilter='';S.personFilter='';S.reasonFilter='';S.limit=80;}S.tab=k;try{localStorage.setItem('gu_tab',k)}catch(e){}paintNav();render()}
  function monHtml(){return '<span class="gu-mon"><button data-mon="-1">◀</button><input type="month" value="'+S.month+'" data-monv><button data-mon="1">▶</button></span>'}
- body.addEventListener('click',function(e){var b=e.target.closest('[data-mon]');if(b){S.month=monthAdd(S.month,+b.dataset.mon);render();return}var a=e.target.closest('[data-act]');if(a){var fn=ACT[a.dataset.act];if(fn)fn(a)}});
- body.addEventListener('change',function(e){if(e.target.matches('[data-monv]')&&/^\d{4}-\d{2}$/.test(e.target.value)){S.month=e.target.value;render()}});
+ body.addEventListener('click',function(e){var b=e.target.closest('[data-mon]');if(b){S.month=monthAdd(S.month,+b.dataset.mon);S.day=S.month+'-01';S.limit=80;render();return}var a=e.target.closest('[data-act]');if(a){var fn=ACT[a.dataset.act];if(fn)fn(a)}});
+ body.addEventListener('change',function(e){
+  const a=e.target,value=a.value;
+  if(a.matches('[data-monv]')&&/^\d{4}-\d{2}$/.test(value))setUsageDate(value+'-01');
+  else if(a.matches('[data-useperiod]'))S.period=value;
+  else if(a.matches('[data-useday]')&&/^\d{4}-\d{2}-\d{2}$/.test(value))setUsageDate(value);
+  else if(a.matches('[data-unitfilter]'))S.unitFilter=value;
+  else if(a.matches('[data-reasonfilter]'))S.reasonFilter=value;
+  else if(a.matches('[data-personfilter]'))S.personFilter=value.trim();
+  else return;
+  S.limit=80;render();
+ });
  var ACT={};
  function render(){if(!S.ready)return;({pass:renderPass,fk:function(){renderUse('fk')},gen:function(){renderUse('gen')},chk:renderCheck,set:renderSet})[S.tab]()}
  USE.onChange=PASS.onChange=function(){render()};
 
  /* ───── 使用紀錄（叉車／發電機） ───── */
- function useRows(kind){return USE.live(kind).filter(function(r){return String(r.date||'').slice(0,7)===S.month}).sort(function(a,b){return (b.date+(b.start||''))<(a.date+(a.start||''))?-1:1})}
+ function useRange(){if(S.period==='month')return [S.month+'-01',monthEnd(S.month)];
+  if(S.period==='year')return [S.day.slice(0,4)+'-01-01',S.day.slice(0,4)+'-12-31'];
+  if(S.period==='week'){const dow=(new Date(S.day+'T12:00:00Z').getUTCDay()+6)%7;return [dayAdd(S.day,-dow),dayAdd(S.day,6-dow)];}
+  return [S.day,S.day];
+ }
+ function useRows(kind){const [from,to]=useRange(),query=lower(S.personFilter);
+  return USE.live(kind).filter(r=>r.date>=from&&r.date<=to&&(!S.unitFilter||unitKey(r.unit)===S.unitFilter)&&
+   (!query||lower([r.emp,r.operator,r.dept].join(' ')).includes(query))&&(!S.reasonFilter||r.reason===S.reasonFilter))
+   .sort((a,b)=>(b.date+(b.start||'')).localeCompare(a.date+(a.start||'')));
+ }
+ function useFilters(kind){
+  const labels=[['day',t('日','Day','ថ្ងៃ')],['week',t('週','Week','សប្តាហ៍')],['month',t('月','Month','ខែ')],['year',t('年','Year','ឆ្នាំ')]];
+  const types=kind==='gen'?'<select data-reasonfilter><option value="">'+t('全部原因','All reasons','មូលហេតុទាំងអស់')+'</option>'+REASONS.map(r=>'<option value="'+esc(r[0])+'" '+(S.reasonFilter===r[0]?'selected':'')+'>'+esc(reasonName(r[0]))+'</option>').join('')+'</select>':'';
+  return '<select data-useperiod aria-label="'+t('期間','Period','រយៈពេល')+'">'+labels.map(([k,l])=>'<option value="'+k+'" '+(k===S.period?'selected':'')+'>'+esc(l)+'</option>').join('')+'</select>'+
+   (S.period==='month'?monHtml():'<input type="date" data-useday aria-label="'+t('日期','Date','កាលបរិច្ឆេទ')+'" value="'+S.day+'">')+
+   '<select data-unitfilter><option value="">'+t('全部機台','All units','គ្រឿងទាំងអស់')+'</option>'+[...new Map(units(kind,true).map(u=>[unitKey(u.code),u.code]).concat(USE.live(kind).map(r=>[unitKey(r.unit),r.unit])))].filter(([key])=>key)
+    .sort((a,b)=>a[1].localeCompare(b[1],undefined,{numeric:true})).map(([key,code])=>'<option value="'+esc(key)+'" '+(key===S.unitFilter?'selected':'')+'>'+esc(code)+'</option>').join('')+'</select>'+types+
+   '<input data-personfilter type="search" placeholder="'+t('工號／姓名／部門','ID / name / department','លេខ / ឈ្មោះ / ផ្នែក')+'" value="'+esc(S.personFilter)+'">';
+ }
+ function setUsageDate(day){S.day=day;S.month=day.slice(0,7);S.limit=80;}
  function useOf(kind,r){return kind==='fk'?fkUse(r):genUse(r)}
  function rowHtml(kind,r){var u=useOf(kind,r),sub=[];
-  if(kind==='fk'){if(r.dept)sub.push('🏢 '+esc(r.dept));if(r.start||r.end)sub.push('🕐 '+esc(r.start||'?')+'→'+esc(r.end||'?'));if(r.m0!==''&&r.m0!=null&&r.m1!==''&&r.m1!=null)sub.push('⏲ '+f1(num(r.m0))+'→'+f1(num(r.m1)));if(r.operator)sub.push('👤 '+esc(r.operator));if(r.purpose)sub.push('📝 '+esc(r.purpose))}
-  else{if(r.start||r.end)sub.push('🕐 '+esc(r.start||'?')+'→'+esc(r.end||'?'));if(r.reason)sub.push(esc(reasonName(r.reason)));if(num(r.kw)>0)sub.push(f0(num(r.kw))+' kW');if(r.note)sub.push('📝 '+esc(r.note))}
+  if(kind==='fk'){if(r.dept)sub.push('🏢 '+esc(r.dept));if(r.start||r.end)sub.push('🕐 '+esc(r.start||'?')+'→'+esc(r.end||'?'));if(r.m0!==''&&r.m0!=null&&r.m1!==''&&r.m1!=null)sub.push('⏲ '+f1(num(r.m0))+'→'+f1(num(r.m1)));if(r.operator||r.emp)sub.push('👤 '+esc([r.emp,r.operator].filter(Boolean).join(' · ')));if(r.purpose)sub.push('📝 '+esc(r.purpose))}
+  else{if(r.operator||r.emp)sub.push('👤 '+esc([r.emp,r.operator].filter(Boolean).join(' · ')));if(r.start||r.end)sub.push('🕐 '+esc(r.start||'?')+'→'+esc(r.end||'?'));if(r.reason)sub.push(esc(reasonName(r.reason)));if(num(r.kw)>0)sub.push(f0(num(r.kw))+' kW');if(r.note)sub.push('📝 '+esc(r.note))}
   var un=unitOf(kind,r.unit),rate=un?num(un.rate):0;
   return '<div class="gu-r" data-act="edit" data-id="'+esc(r.id)+'"><div class="gu-d">'+esc(String(r.date||'').slice(5))+'<small>'+wd(r.date)+'</small></div><div style="min-width:0"><div class="gu-n">'+chip(r.unit||'?',kind)+' '+(kind==='fk'?esc(r.dept||''):esc(reasonName(r.reason)))+(r.docId||(r.photos&&r.photos.length)?' 📎':'')+'</div><div class="gu-s">'+sub.join(' · ')+'</div></div><div class="gu-q">'+(u>0?hm(u):'—')+'<small>'+(kind==='fk'&&num(r.trips)>0?num(r.trips)+' '+t('次','trips','ដង'):'')+(rate>0&&u>0?(kind==='fk'&&num(r.trips)>0?' · ':'')+'≈'+f1(u*rate)+' L':'')+'</small></div></div>'}
  function renderUse(kind){var rows=useRows(kind),us=units(kind),K=KINDS[kind],tot=0,days={},trips=0,byU={},byD={};
   rows.forEach(function(r){var u=useOf(kind,r);tot+=u;days[r.date]=1;trips+=kind==='fk'?(num(r.trips)||1):1;var k=unitKey(r.unit);(byU[k]||(byU[k]={h:0,n:0})).h+=u;byU[k].n++;if(kind==='fk'){var d=r.dept||t('（未填部門）','(no dept)','(គ្មានផ្នែក)');byD[d]=(byD[d]||0)+u}else{var rs=reasonName(r.reason)||t('（未填原因）','(no reason)','(គ្មានមូលហេតុ)');byD[rs]=(byD[rs]||0)+u}});
-  var est=0,noRate=false;us.forEach(function(u){var b=byU[unitKey(u.code)];if(b&&b.h>0){if(num(u.rate)>0)est+=b.h*num(u.rate);else noRate=true}});
-  var h='<div class="gu-bar">'+monHtml()+'<button class="gu-b p" data-act="add">➕ '+t('新增','Add','បន្ថែម')+'</button><button class="gu-b" data-act="imp">📥 '+t('匯入 Excel','Import Excel','នាំចូល Excel')+'</button><button class="gu-b" data-act="doc">📷 '+t('照片／PDF 輸入','From photo / PDF','ពីរូបថត / PDF')+'</button><button class="gu-b" data-act="tpl">📄 '+t('空白表','Blank form','ទម្រង់ទទេ')+'</button><button class="gu-b" data-act="exp">📤 '+t('匯出','Export','នាំចេញ')+'</button></div>';
-  h+='<div class="gu-k"><div class="gu-kc" style="--c:'+K.color+'"><b>'+hm(tot)+'</b><span>'+K.ic+' '+t('本月使用時數','Hours this month','ម៉ោងខែនេះ')+'</span><small>'+f1(tot)+' hr</small></div>'+
+  var est=0,noRate=false;const estimatedCost=rows.reduce((cost,r)=>{const u=unitOf(kind,r.unit);return cost+(u?useOf(kind,r)*num(u.rate)*priceOf(r.date.slice(0,7)):0);},0);us.forEach(function(u){var b=byU[unitKey(u.code)];if(b&&b.h>0){if(num(u.rate)>0)est+=b.h*num(u.rate);else noRate=true}});
+  var h='<div class="gu-bar">'+useFilters(kind)+'</div><div class="gu-bar"><button class="gu-b p" data-act="add">➕ '+t('新增','Add','បន្ថែម')+'</button><button class="gu-b" data-act="camera">📷 '+t('直拍辨識','Scan with camera','ថតស្កេន')+'</button><button class="gu-b" data-act="doc">📥 '+t('照片／PDF／Excel','Photo / PDF / Excel','រូបថត / PDF / Excel')+'</button><button class="gu-b" data-act="tpl">📄 '+t('空白表','Blank form','ទម្រង់ទទេ')+'</button><button class="gu-b" data-act="exp">📤 '+t('匯出','Export','នាំចេញ')+'</button></div>';
+  h+='<div class="gu-k"><div class="gu-kc" style="--c:'+K.color+'"><b>'+hm(tot)+'</b><span>'+K.ic+' '+t('期間使用時數','Hours in period','ម៉ោងក្នុងរយៈពេល')+'</span><small>'+f1(tot)+' hr</small></div>'+
    '<div class="gu-kc" style="--c:#0f766e"><b>'+(kind==='fk'?trips:rows.length)+'</b><span>'+(kind==='fk'?t('使用次數','Uses','ចំនួនប្រើ'):t('開機次數','Runs','ចំនួនបើក'))+'</span><small>'+Object.keys(days).length+' '+t('天有紀錄','days with records','ថ្ងៃមានកំណត់ត្រា')+'</small></div>'+
-   '<div class="gu-kc" style="--c:#b45309"><b>'+(est>0?f0(est)+' L':'—')+'</b><span>⛽ '+t('推算柴油','Estimated diesel','ប្រេងប៉ាន់ស្មាន')+'</span><small>'+(noRate?t('有機台還沒設耗油率','Some units have no rate','មានគ្រឿងមិនទាន់កំណត់អត្រា'):est>0?money(est*priceOf(S.month))+' @ $'+f2(priceOf(S.month))+'/L':t('時數 × 耗油率','hours × rate','ម៉ោង × អត្រា'))+'</small></div>'+
+   '<div class="gu-kc" style="--c:#b45309"><b>'+(est>0?f0(est)+' L':'—')+'</b><span>⛽ '+t('推算柴油','Estimated diesel','ប្រេងប៉ាន់ស្មាន')+'</span><small>'+(noRate?t('有機台還沒設耗油率','Some units have no rate','មានគ្រឿងមិនទាន់កំណត់អត្រា'):est>0?money(estimatedCost):t('時數 × 耗油率','hours × rate','ម៉ោង × អត្រា'))+'</small></div>'+
    '<div class="gu-kc" style="--c:#475569"><b>'+us.length+'</b><span>'+t('使用中機台','Units in use','គ្រឿងកំពុងប្រើ')+'</span><small>'+us.map(function(u){return u.code}).join(' · ')+'</small></div></div>';
   if(Object.keys(byU).length){h+='<div class="gu-h">'+t('各機台','By unit','តាមគ្រឿង')+'</div><div class="gu-card gu-bars">'+barRows(Object.keys(byU).map(function(k){var u=unitOf(kind,k);return [(u?u.code:k)+(u&&u.name?' '+u.name:''),byU[k].h,byU[k].n+' '+t('筆','rec','កំណត់ត្រា')]}),K.color)+'</div>';
    h+='<div class="gu-h">'+(kind==='fk'?t('各部門使用時數','Hours by department','ម៉ោងតាមផ្នែក'):t('依原因','By reason','តាមមូលហេតុ'))+'</div><div class="gu-card gu-bars">'+barRows(Object.keys(byD).map(function(k){return [k,byD[k]]}),'#0d9488')+'</div>'}
   h+='<div class="gu-h">'+t('每日紀錄','Daily records','កំណត់ត្រាប្រចាំថ្ងៃ')+' · '+rows.length+'</div>';
-  h+=rows.length?'<div class="gu-l">'+rows.map(function(r){return rowHtml(kind,r)}).join('')+'</div>':'<div class="gu-e">'+t('這個月還沒有紀錄。','No records for this month.','ខែនេះមិនទាន់មានកំណត់ត្រា។')+'<br>'+t('按「➕ 新增」一筆一筆記，或「📥 匯入 Excel」整月一次進來；紙本表單可用「📷 照片／PDF 輸入」看著圖打。','Tap “➕ Add”, or “📥 Import Excel” for a whole month; for paper forms use “📷 From photo / PDF” and type while looking at the picture.','ចុច “➕ បន្ថែម” ឬ “📥 នាំចូល Excel”។')+'</div>';
+  h+=rows.length?'<div class="gu-l">'+rows.slice(0,S.limit).map(function(r){return rowHtml(kind,r)}).join('')+'</div>'+(rows.length>S.limit?'<button class="gu-b" data-act="showmore">'+t('更多','More','បន្ថែម')+' ('+(rows.length-S.limit)+')</button>':''):'<div class="gu-e">'+t('這個期間沒有符合的紀錄。','No matching records in this period.','គ្មានកំណត់ត្រាត្រូវគ្នា។')+'<br>'+t('可逐筆登記，或讀取整張表後核對。','Add entries individually or review a scanned sheet.','អាចបញ្ចូលម្តងមួយ ឬពិនិត្យសន្លឹកដែលបានស្កេន។')+'</div>';
   if(kind==='gen')h+=maintHtml('gen');
   if(kind==='fk')h+=maintHtml('fk');
+  h+='<div class="gu-ac"><button class="gu-b" data-act="useup">☁↑ '+t('上傳','Upload','ផ្ទុកឡើង')+'</button><button class="gu-b" data-act="usedown">☁↓ '+t('下載','Download','ទាញយក')+'</button></div>';
   body.innerHTML=h;
-  ACT.add=function(){editUse(kind,null)};ACT.edit=function(a){editUse(kind,USE.get(a.dataset.id))};ACT.imp=function(){importExcel(kind)};ACT.tpl=function(){template(kind)};ACT.exp=function(){exportUse(kind)};ACT.doc=function(){docEntry(kind)};
+  ACT.showmore=function(){S.limit+=80;render()};
+  ACT.useup=function(){return USE.push(false)};ACT.usedown=function(){return USE.pull(false)};
+  ACT.camera=function(){return docEntry(kind,true)};
+  ACT.add=function(){editUse(kind,null)};ACT.edit=function(a){editUse(kind,USE.get(a.dataset.id))};ACT.tpl=function(){template(kind)};ACT.exp=function(){exportUse(kind)};ACT.doc=function(){docEntry(kind)};
   ACT.madd=function(){editMaint(kind,null)};ACT.medit=function(a){editMaint(kind,USE.get(a.dataset.id))}}
  function barRows(pairs,color){pairs.sort(function(a,b){return b[1]-a[1]});var mx=pairs.length?pairs[0][1]||1:1;return pairs.map(function(p){return '<div class="br"><span>'+esc(p[0])+'</span><span class="bt"><i style="width:'+Math.max(3,p[1]/mx*100)+'%;--c:'+color+'"></i></span><span class="bv">'+hm(p[1])+'</span></div>'}).join('')}
  function unitOpts(kind,cur){var o=units(kind).map(function(u){return [u.code,u.code+(u.name?' · '+u.name:'')]});if(cur&&!o.some(function(x){return unitKey(x[0])===unitKey(cur)}))o.unshift([cur,cur]);if(!o.length)o=[['','—']];return o}
- function editUse(kind,r){var isNew=!r;r=r?JSON.parse(JSON.stringify(r)):{t:kind,date:S.month===ymd().slice(0,7)?ymd():S.month+'-01',unit:(units(kind)[0]||{}).code||'',trips:kind==='fk'?1:'',reason:kind==='gen'?'cut':''};r.photos=r.photos||[];
+ function editUse(kind,r){var isNew=!r,prior=S.lastUse[kind];r=r?JSON.parse(JSON.stringify(r)):{t:kind,date:prior?.date||S.day,unit:prior?.unit||(units(kind)[0]||{}).code||'',dept:prior?.dept||'',operator:prior?.operator||'',emp:prior?.emp||'',trips:kind==='fk'?1:'',reason:kind==='gen'?'cut':''};r.photos=r.photos||[];
   var F=kind==='fk'?[
     {row:[{k:'date',label:t('日期','Date','កាលបរិច្ឆេទ'),type:'date',req:1},{k:'unit',label:t('哪一台','Forklift','ឡានស្ទូច'),type:'select',opts:unitOpts('fk',r.unit)}]},
-    {row:[{k:'dept',label:t('使用部門','Department','ផ្នែក'),list:'gu-depts',ph:'W/H',req:1},{k:'operator',label:t('操作人','Operator','អ្នកបើក')}]},
+    {row:[{k:'dept',label:t('使用部門','Department','ផ្នែក'),list:'gu-depts',ph:'W/H',req:1},{k:'operator',label:t('操作人','Operator','អ្នកបើក')}]},{k:'emp',label:t('操作人工號','Operator ID','លេខបុគ្គលិក')},
     {row:[{k:'start',label:t('開始','Start','ចាប់ផ្តើម'),type:'time'},{k:'end',label:t('結束','End','បញ្ចប់'),type:'time'},{k:'hours',label:t('時數（小時）','Hours','ម៉ោង'),type:'number',ph:t('自動','auto','ស្វ័យប្រវត្តិ')}]},
     {row:[{k:'m0',label:t('錶數 起','Meter start','ម៉ែត្រចាប់ផ្តើម'),type:'number'},{k:'m1',label:t('錶數 迄','Meter end','ម៉ែត្របញ្ចប់'),type:'number'},{k:'trips',label:t('次數','Trips','ចំនួនដង'),type:'number'}]},
     {k:'purpose',label:t('用途','Purpose','គោលបំណង'),ph:t('例：卸布、搬成品','e.g. unload fabric','ឧ. ដឹកក្រណាត់')},{k:'note',label:t('備註','Note','កំណត់ចំណាំ')}]
@@ -321,15 +356,29 @@ function mount(el,opt){opt=opt||{};
     {row:[{k:'start',label:t('開機','Start','បើក'),type:'time'},{k:'end',label:t('關機','Stop','បិទ'),type:'time'},{k:'hours',label:t('時數（小時）','Hours','ម៉ោង'),type:'number',ph:t('自動','auto','ស្វ័យប្រវត្តិ')}]},
     {row:[{k:'reason',label:t('原因','Reason','មូលហេតុ'),type:'select',opts:REASONS.map(function(x){return [x[0],t(x[1],x[2],x[3])]})},{k:'kw',label:t('負載 kW','Load kW','បន្ទុក kW'),type:'number'}]},
     {row:[{k:'m0',label:t('小時錶 起','Hour meter start','ម៉ែត្រចាប់ផ្តើម'),type:'number'},{k:'m1',label:t('小時錶 迄','Hour meter end','ម៉ែត្របញ្ចប់'),type:'number'}]},
-    {k:'note',label:t('備註','Note','កំណត់ចំណាំ')}];
+    {row:[{k:'emp',label:t('操作人工號','Operator ID','លេខបុគ្គលិក')},{k:'operator',label:t('操作人','Operator','អ្នកបើក')}]},{k:'note',label:t('備註','Note','កំណត់ចំណាំ')}];
   var ov=sheet((isNew?'➕ ':'✏️ ')+KINDS[kind].ic+' '+(kind==='fk'?t('叉車使用','Forklift use','ការប្រើឡានស្ទូច'):t('發電機運轉','Generator run','ម៉ាស៊ីនភ្លើងដំណើរការ')),
    '<datalist id="gu-depts">'+deptList().map(function(d){return '<option value="'+esc(d)+'">'}).join('')+'</datalist>'+formHtml(F,r)+'<div class="gu-hint">'+t('時數留空會用「結束−開始」算；有填錶數起迄就以錶數為準。','Leave Hours empty to use End − Start; when both meter readings are filled the meter difference is used.','ទុកម៉ោងទទេ នោះគណនាពី បញ្ចប់ − ចាប់ផ្តើម។')+'</div><div class="gu-f"><label>📷 '+t('照片（錶數、表單，最多 2 張）','Photos (meter / form, max 2)','រូបថត (អតិបរមា ២)')+'</label><div data-pw></div></div>'+(r.docId?'<div class="gu-ac"><button class="gu-b" data-doc>📎 '+t('看原始表單','View source form','មើលទម្រង់ដើម')+'</button></div>':'')+
-   '<div class="gu-ac"><button class="gu-b p" data-save>💾 '+t('儲存','Save','រក្សាទុក')+'</button>'+(isNew?'<button class="gu-b" data-save2>💾➕ '+t('儲存並再記一筆','Save & add another','រក្សាទុក ហើយបន្ថែមទៀត')+'</button>':'<button class="gu-b r" data-del>🗑 '+t('刪除','Delete','លុប')+'</button>')+'</div>');
+   '<div class="gu-ac">'+(r.emp?'<a class="gu-b" href="https://saintdou-weng.github.io/psjhr/#empno-'+encodeURIComponent(r.emp)+'" target="_blank" rel="noopener">PSJHR ↗</a>':'')+'<button class="gu-b p" data-save>💾 '+t('儲存','Save','រក្សាទុក')+'</button>'+(isNew?'<button class="gu-b" data-save2>💾➕ '+t('儲存並再記一筆','Save & add another','រក្សាទុក ហើយបន្ថែមទៀត')+'</button>':'<button class="gu-b r" data-del>🗑 '+t('刪除','Delete','លុប')+'</button>')+'</div>');
   var pw=ov.querySelector('[data-pw]');function drawP(){pw.innerHTML=photosHtml(r.photos,2)}drawP();bindPhotos(pw,r.photos,2,560,drawP);
   function doSave(again){readForm(ov,r);if(!/^\d{4}-\d{2}-\d{2}$/.test(r.date)){toast(t('請填日期','Please enter the date','សូមបញ្ចូលកាលបរិច្ឆេទ'),'err');return}
    if(kind==='fk'&&!r.dept){toast(t('請填使用部門','Please enter the department','សូមបញ្ចូលផ្នែក'),'err');return}
    if(!(useOf(kind,r)>0)&&!(kind==='fk'&&num(r.trips)>0)){toast(t('請填開始／結束時間、時數或錶數','Enter start/end time, hours or meter readings','សូមបញ្ចូលម៉ោង ឬម៉ែត្រ'),'err');return}
-   if(!r.src)r.src='manual';USE.put(r);S.month=r.date.slice(0,7);USE.save();ov.remove();toast('✅ '+t('已儲存','Saved','បានរក្សាទុក'));if(again)editUse(kind,null)}
+   if(ov.saving)return;
+   ov.saving=true;
+   return needScan().then(async function(scan){
+     if(!r.id){
+       const added=scan.plan([r],USE.rows.filter(x=>x.t===kind),useKey,'U-'+kind+'-');
+       if(!added.length){toast(t('相同機台使用紀錄已存在','Matching usage entry already exists','កំណត់ត្រាមានរួច'),'err');return;}
+       r=added[0];
+     }
+     const emp=(await scan.staff()).get(scan.staffId(r.emp));
+     if(emp){r.operator=r.operator||emp.name;r.dept=r.dept||emp.dept;}
+     if(!r.src)r.src='manual';const before=USE.rows.slice(),dirty=USE.dirty;
+     USE.put(r);USE.dirty=true;
+     if(!await USE.persist()){USE.rows=before;USE.dirty=dirty;throw Error(t('本機儲存失敗','Local save failed','រក្សាទុកមិនបាន'));}
+     S.lastUse[kind]=r;setUsageDate(r.date);USE.save();ov.remove();toast('✅ '+t('已儲存','Saved','បានរក្សាទុក'));if(again)editUse(kind,null);
+   }).catch(e=>toast(e.message,'err')).finally(()=>{ov.saving=false})}
   ov.addEventListener('click',function(e){if(e.target.closest('[data-save]'))doSave(false);else if(e.target.closest('[data-save2]'))doSave(true);else if(e.target.closest('[data-del]')){if(confirm(t('刪除這筆紀錄？','Delete this record?','លុបកំណត់ត្រានេះ?'))){USE.remove(r.id);USE.save();ov.remove()}}else if(e.target.closest('[data-doc]')){var d=USE.get(r.docId);if(d&&d.photos&&d.photos[0])zoom(d.photos[0]);else toast(t('這台裝置沒有那張原始表單（下載雲端後再看）','Source form is not on this device yet','មិនមានទម្រង់ដើម'),'err')}})}
 
  /* ───── 保養維修（跟運轉紀錄放一起） ───── */
@@ -348,59 +397,84 @@ function mount(el,opt){opt=opt||{};
   ov.addEventListener('click',function(e){if(e.target.closest('[data-save]')){readForm(ov,r);if(!/^\d{4}-\d{2}-\d{2}$/.test(r.date)){toast(t('請填日期','Please enter the date','សូមបញ្ចូលកាលបរិច្ឆេទ'),'err');return}USE.put(r);USE.save();ov.remove();toast('✅ '+t('已儲存','Saved','បានរក្សាទុក'))}else if(e.target.closest('[data-del]')){if(confirm(t('刪除這筆紀錄？','Delete this record?','លុបកំណត់ត្រានេះ?'))){USE.remove(r.id);USE.save();ov.remove()}}})}
 
  /* ───── Excel 匯入／空白表／匯出 ───── */
- var COLS={fk:[['date','日期','Date','ថ្ងៃ'],['unit','叉車','Forklift No','ឡានស្ទូច'],['dept','部門','Dept','ផ្នែក'],['operator','操作人','Operator','អ្នកបើក'],['start','開始','Start','ចាប់ផ្តើម'],['end','結束','End','បញ្ចប់'],['hours','時數','Hours','ម៉ោង'],['m0','錶數起','Meter start','ម៉ែត្រចាប់ផ្តើម'],['m1','錶數迄','Meter end','ម៉ែត្របញ្ចប់'],['trips','次數','Trips','ដង'],['purpose','用途','Purpose','គោលបំណង'],['note','備註','Remark','កំណត់ចំណាំ']],
-  gen:[['date','日期','Date','ថ្ងៃ'],['unit','發電機','Generator No','ម៉ាស៊ីនភ្លើង'],['start','開機','Start','បើក'],['end','關機','Stop','បិទ'],['hours','時數','Hours','ម៉ោង'],['kw','負載kW','Load kW','បន្ទុក kW'],['reason','原因','Reason','មូលហេតុ'],['m0','小時錶起','Hour meter start','ម៉ែត្រចាប់ផ្តើម'],['m1','小時錶迄','Hour meter end','ម៉ែត្របញ្ចប់'],['note','備註','Remark','កំណត់ចំណាំ']]};
+ var COLS={fk:[['date','日期','Date','ថ្ងៃ'],['unit','叉車','Forklift No','ឡានស្ទូច'],['dept','部門','Dept','ផ្នែក'],['operator','操作人','Operator','អ្នកបើក'],['emp','工號','Employee ID','លេខកូដ'],['start','開始','Start','ចាប់ផ្តើម'],['end','結束','End','បញ្ចប់'],['hours','時數','Hours','ម៉ោង'],['m0','錶數起','Meter start','ម៉ែត្រចាប់ផ្តើម'],['m1','錶數迄','Meter end','ម៉ែត្របញ្ចប់'],['trips','次數','Trips','ដង'],['purpose','用途','Purpose','គោលបំណង'],['note','備註','Remark','កំណត់ចំណាំ']],
+  gen:[['date','日期','Date','ថ្ងៃ'],['unit','發電機','Generator No','ម៉ាស៊ីនភ្លើង'],['emp','工號','Employee ID','លេខកូដ'],['operator','操作人','Operator','អ្នកបើក'],['start','開機','Start','បើក'],['end','關機','Stop','បិទ'],['hours','時數','Hours','ម៉ោង'],['kw','負載kW','Load kW','បន្ទុក kW'],['reason','原因','Reason','មូលហេតុ'],['m0','小時錶起','Hour meter start','ម៉ែត្រចាប់ផ្តើម'],['m1','小時錶迄','Hour meter end','ម៉ែត្របញ្ចប់'],['note','備註','Remark','កំណត់ចំណាំ']]};
  var ALIAS={date:['日期','date','ថ្ងៃ','កាលបរិច្ឆេទ','day'],liters:['公升','liter','litre','liters','litres','加油量','លីត្រ'],m0:['錶數起','錶起','meter start','start km','start meter','start hr','startkm','起始錶','ម៉ែត្រចាប់ផ្តើម'],m1:['錶數迄','錶迄','meter end','arrive km','end km','end meter','end hr','arrivekm','結束錶','ម៉ែត្របញ្ចប់'],hours:['時數','小時','hours','hour','duration','使用時間','運轉時間','ម៉ោង'],start:['開始','開機','start','time out','ចាប់ផ្តើម','បើក'],end:['結束','關機','stop','end','time in','finish','បញ្ចប់','បិទ'],unit:['叉車','堆高機','forklift','發電機','generator','machine','機台','機號','unit','ឡានស្ទូច','ម៉ាស៊ីន'],dept:['部門','dept','department','section','ផ្នែក'],operator:['操作','operator','driver','司機','使用人','user','អ្នកបើក'],trips:['次數','趟','trips','times','count','ដង'],purpose:['用途','purpose','工作內容','work','task','គោលបំណង'],kw:['kw','負載','load'],reason:['原因','reason','មូលហេតុ'],note:['備註','remark','remarks','note','說明','កំណត់ចំណាំ']};
- function aliasHit(s,a){if(/^[a-z]{1,5}$/.test(a))return s.split(' ').indexOf(a)>=0;return s===a||s.indexOf(a)>=0}
- function nrm(s){return String(s==null?'':s).toLowerCase().replace(/[\s_\-\/\\()（）:：.]+/g,' ').trim()}
- function cellsOf(ws){var X=g.XLSX,ref=ws['!ref'];if(!ref)return [];var R=X.utils.decode_range(ref),out=[];for(var r=R.s.r;r<=Math.min(R.e.r,R.s.r+3000);r++){var row=[];for(var c=R.s.c;c<=Math.min(R.e.c,R.s.c+40);c++){var x=ws[X.utils.encode_cell({r:r,c:c})];row.push(x?{v:x.v,w:x.w,d:x.t==='n'&&x.z&&X.SSF.is_date(x.z),t:x.t}:null)}out.push(row)}return out}
- function cDate(c){if(!c||c.v==null||c.v==='')return '';if(c.v instanceof Date)return ymd(c.v);if(typeof c.v==='number'&&c.v>20000&&c.v<80000){var d=g.XLSX.SSF.parse_date_code(Math.floor(c.v+1e-6));return d?d.y+'-'+p2(d.m)+'-'+p2(d.d):''}
-  var s=String(c.v).trim(),m=s.match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})/);if(m)return m[1]+'-'+p2(+m[2])+'-'+p2(+m[3]);m=s.match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{2,4})/);if(m){var y=+m[3];if(y<100)y+=2000;return y+'-'+p2(+m[2])+'-'+p2(+m[1])}
-  m=s.match(/^(\d{1,2})[-\s]([A-Za-z]{3})[A-Za-z]*[-\s,]*(\d{2,4})/);if(m){var mo={jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12}[m[2].toLowerCase()];var y2=+m[3];if(y2<100)y2+=2000;if(mo)return y2+'-'+p2(mo)+'-'+p2(+m[1])}return ''}
- function cTime(c){if(!c||c.v==null||c.v==='')return '';if(typeof c.v==='number'){var f=c.v;if(f>=1&&f<24&&!c.d){var mm=Math.round(f*60);return p2(Math.floor(mm/60)%24)+':'+p2(mm%60)}f=f-Math.floor(f);var mins=Math.round(f*1440);return p2(Math.floor(mins/60)%24)+':'+p2(mins%60)}
-  var s=String(c.v).trim(),m=s.match(/^(\d{1,2})[:.hH](\d{2})\s*([AaPp][Mm])?/);if(m){var h=+m[1];if(m[3]){if(/p/i.test(m[3])&&h<12)h+=12;if(/a/i.test(m[3])&&h===12)h=0}return p2(h%24)+':'+m[2]}m=s.match(/^(\d{2})(\d{2})$/);if(m)return m[1]+':'+m[2];return ''}
- function cHours(c){if(!c||c.v==null||c.v==='')return '';if(typeof c.v==='number')return c.d?r2(c.v*24):r2(c.v);var s=String(c.v).trim();if(/^\d+:\d{2}/.test(s))return r2(hoursOf(s));var n=num(s);return n>0?r2(n):''}
- function cTxt(c){return c&&c.v!=null?String(c.w!=null&&c.t!=='s'?c.w:c.v).trim():''}
- function cNum(c){if(!c||c.v==null||c.v==='')return '';var n=num(c.v);return isFinite(n)?n:''}
  function reasonKey(s){s=lower(s);if(!s)return '';if(/停電|power|cut|ដាច់|outage|edc/.test(s))return 'cut';if(/測試|test|សាក/.test(s))return 'test';if(/保養|維修|maint|repair|service|ថែ/.test(s))return 'maint';return 'other'}
- function parseBook(wb,kindHint){var out=[],skip=0,log=[],dup={};wb.SheetNames.forEach(function(sn){var cs=cellsOf(wb.Sheets[sn]);if(!cs.length)return;var hi=-1,map={},best=0;
-   for(var i=0;i<Math.min(cs.length,25);i++){var mp={},hit=0;cs[i].forEach(function(c,ci){var s=nrm(c&&c.v);if(!s||s.length>40)return;for(var k in ALIAS){if(mp[k]!=null)continue;if(ALIAS[k].some(function(a){return aliasHit(s,a)})){mp[k]=ci;hit++;break}}});if(mp.date!=null&&hit>best){best=hit;hi=i;map=mp}}
-   if(hi<0||best<3){log.push(sn+': '+t('找不到表頭（需要「日期」和至少兩個其他欄位）','no header row found (needs Date + two more columns)','រកមិនឃើញក្បាលតារាង'));return}
-   if(map.liters!=null){log.push(sn+': '+t('這是「加油登記」表（有公升欄）→ 請到燃油中心匯入；這裡只收使用紀錄','this is a fuel issue sheet (has a litres column) → import it in the Fuel Center; only usage logs go here','នេះជាតារាងចាក់ប្រេង → សូមនាំចូលនៅមជ្ឈមណ្ឌលប្រេង'));return}
-   var head=nrm(cs[hi].map(function(c){return c&&c.v}).join(' ')+' '+sn),kind=/發電|generator|關機|開機|kw|ម៉ាស៊ីនភ្លើង/.test(head)?'gen':/叉車|堆高|forklift|部門|dept|ឡានស្ទូច/.test(head)?'fk':kindHint;
-   var last='',n=0;for(var r=hi+1;r<cs.length;r++){var row=cs[r],d=cDate(row[map.date])||'';var any=row.some(function(c){return c&&c.v!=null&&String(c.v).trim()!==''});if(!any)continue;if(!d){if(last&&map.unit!=null&&cTxt(row[map.unit]))d=last;else{continue}}last=d;
-    var o={t:kind,date:d,src:'excel',srcSheet:sn};['unit','dept','operator','purpose','note'].forEach(function(k){if(map[k]!=null)o[k]=cTxt(row[map[k]])});
-    ['start','end'].forEach(function(k){if(map[k]!=null)o[k]=cTime(row[map[k]])});if(map.hours!=null)o.hours=cHours(row[map.hours]);['m0','m1','trips','kw'].forEach(function(k){if(map[k]!=null)o[k]=cNum(row[map[k]])});
-    if(map.reason!=null){var rs=cTxt(row[map.reason]);o.reason=reasonKey(rs);if(o.reason==='other'&&rs)o.note=[o.note,rs].filter(Boolean).join(' · ')}
-    if(kind==='gen'&&!o.reason)o.reason='cut';if(kind==='fk'&&!(num(o.trips)>0))o.trips=1;
-    if(o.unit){var u=unitOf(kind,o.unit);if(u)o.unit=u.code;else if(/^\d+$/.test(unitKey(o.unit)))o.unit=kind==='fk'?'#'+unitKey(o.unit):p2(+unitKey(o.unit))}
-    if(!o.unit||!((kind==='fk'?fkUse(o):genUse(o))>0||(kind==='fk'&&num(o.trips)>0&&(o.dept||o.purpose)))){skip++;continue}
-    var base=[kind,o.date,unitKey(o.unit),o.start||'',lower(o.dept),o.m0===''||o.m0==null?'':o.m0,o.start?'':String(o.hours||''),lower(o.purpose)].join('|');dup[base]=(dup[base]||0)+1;o.id='x'+hash(base+'#'+dup[base]);out.push(o);n++}
-   log.push(sn+': '+n+' '+t('筆','rows','ជួរ')+' ('+kindName(kind)+')')});return {rows:out,skip:skip,log:log}}
- function importExcel(kind){pickFiles('.xlsx,.xls,.xlsm,.csv',true).then(function(fs){if(!fs.length)return;return needXL().then(function(){return Promise.all(fs.map(function(f){return f.arrayBuffer().then(function(buf){var wb=g.XLSX.read(buf,{type:'array',cellDates:false});var p=parseBook(wb,kind);p.file=f.name;return p})}))}).then(function(ps){var add=0,upd=0,same=0,skip=0,log=[],months={};
-   ps.forEach(function(p){skip+=p.skip;log.push('📄 '+p.file);p.log.forEach(function(x){log.push('　'+x)});p.rows.forEach(function(o){o.srcFile=p.file;var old=USE.get(o.id);months[o.date.slice(0,7)]=1;if(old&&!old._del){var chg=['unit','dept','operator','start','end','hours','m0','m1','trips','purpose','note','kw','reason'].some(function(k){return String(old[k]==null?'':old[k])!==String(o[k]==null?'':o[k])});if(!chg){same++;return}o.createdAt=old.createdAt;o.photos=old.photos;USE.put(o);upd++}else{USE.put(o);add++}})});
-   if(add||upd){USE.save();var ms=Object.keys(months).sort();S.month=ms[ms.length-1]}
-   sheet('📥 '+t('匯入結果','Import result','លទ្ធផលនាំចូល'),'<div class="gu-dg"><div><b>'+t('新增','Added','បន្ថែម')+'</b>'+add+'</div><div><b>'+t('更新','Updated','ធ្វើបច្ចុប្បន្នភាព')+'</b>'+upd+'</div><div><b>'+t('相同（不重複匯入）','Same (not duplicated)','ដូចគ្នា')+'</b>'+same+'</div><div><b>'+t('略過（缺機台或用量）','Skipped (no unit / usage)','រំលង')+'</b>'+skip+'</div><div class="w"><b>'+t('明細','Details','លម្អិត')+'</b>'+log.map(esc).join('<br>')+'</div></div><div class="gu-ac"><button class="gu-b p" data-x>OK</button></div>');render()})}).catch(function(e){alert(t('匯入失敗：','Import failed: ','នាំចូលបរាជ័យ៖ ')+(e&&e.message||e))})}
- function template(kind){needXL().then(function(){var X=g.XLSX,cols=COLS[kind],u=units(kind),head=cols.map(function(c){return c[1]+' '+c[2]}),ex=kind==='fk'?[[S.month+'-03',(u[0]||{code:'#1'}).code,'W/H','Sok','08:10','09:40','','','',1,'卸布 unload fabric',''],[S.month+'-03',(u[1]||u[0]||{code:'#2'}).code,'Cutting','Dara','13:00','13:45','','','',1,'',''],[S.month+'-04',(u[0]||{code:'#1'}).code,'W/H','Sok','','','',13364.7,13366.2,2,'搬成品 move FG','有錶數就填錶數 meter if available']]:[[S.month+'-03',(u[0]||{code:'05'}).code,'10:15','11:40','','110','停電 power cut','','',''],[S.month+'-10',(u[1]||u[0]||{code:'01'}).code,'','','0.3','30','測試 test','','','每週測試 weekly test']];
-   var ws=X.utils.aoa_to_sheet([head].concat(ex));ws['!cols']=cols.map(function(c){return {wch:c[0]==='purpose'||c[0]==='note'?24:13}});var wb=X.utils.book_new();X.utils.book_append_sheet(wb,ws,kind==='fk'?'Forklift 叉車':'Generator 發電機');
-   X.writeFile(wb,(kind==='fk'?'VRT_Forklift_Daily_Use_叉車每日使用':'VRT_Generator_Run_Log_發電機運轉')+'_'+S.month+'.xlsx')}).catch(function(e){alert(e&&e.message||e)})}
- function exportUse(kind){needXL().then(function(){var X=g.XLSX,cols=COLS[kind],rows=USE.live(kind).sort(function(a,b){return (a.date+(a.start||''))<(b.date+(b.start||''))?-1:1}),aoa=[cols.map(function(c){return c[1]+' '+c[2]}).concat([t('使用量 hr','Usage hr','ម៉ោងប្រើ'),t('推算 L','Est. L','ប៉ាន់ស្មាន L')])];
+ function template(kind){needXL().then(function(){
+   const X=g.XLSX,cols=COLS[kind],u=units(kind),sample={
+    date:S.day,unit:u[0]?.code||'',dept:kind==='fk'?'W/H':'',start:'08:10',end:'09:40',trips:kind==='fk'?1:'',reason:kind==='gen'?reasonName('cut'):''
+   };
+   const ws=X.utils.aoa_to_sheet([cols.map(c=>c[1]+' '+c[2]),cols.map(c=>sample[c[0]]??'')]);
+   ws['!cols']=cols.map(c=>({wch:/purpose|note/.test(c[0])?24:16}));const wb=X.utils.book_new();
+   X.utils.book_append_sheet(wb,ws,kind==='fk'?'Forklift':'Generator');X.writeFile(wb,kind+'_template.xlsx');
+  }).catch(e=>toast(e.message,'err'));}
+ function exportUse(kind){needXL().then(function(){var X=g.XLSX,cols=COLS[kind],rows=useRows(kind),aoa=[cols.map(function(c){return c[1]+' '+c[2]}).concat([t('使用量 hr','Usage hr','ម៉ោងប្រើ'),t('推算 L','Est. L','ប៉ាន់ស្មាន L')])];
    rows.forEach(function(r){var u=useOf(kind,r),un=unitOf(kind,r.unit),rate=un?num(un.rate):0;aoa.push(cols.map(function(c){return c[0]==='reason'?reasonName(r.reason):(r[c[0]]==null?'':r[c[0]])}).concat([r2(u),rate>0?r2(u*rate):'']))});
    var wb=X.utils.book_new();X.utils.book_append_sheet(wb,X.utils.aoa_to_sheet(aoa),kind==='fk'?'Forklift':'Generator');
    var mt=USE.live('mt').filter(function(r){return r.kind===kind});if(mt.length)X.utils.book_append_sheet(wb,X.utils.aoa_to_sheet([['日期 Date','機台 Unit','類型 Type','內容 Description','廠商 Vendor','費用 USD','小時錶 Meter','下次保養 Next due']].concat(mt.map(function(r){return [r.date,r.unit,mtypeName(r.type),r.desc||'',r.vendor||'',num(r.cost)||'',r.meter==null?'':r.meter,r.nextDue||'']}))),'Maintenance');
    X.writeFile(wb,(kind==='fk'?'Forklift_use_':'Generator_runs_')+ymd()+'.xlsx')}).catch(function(e){alert(e&&e.message||e)})}
- /* 照片／PDF：上面看原始表單，下面一列一列打（自動辨識等有實際表單樣本再做） */
- function docEntry(kind){pickFiles('image/*,application/pdf',false).then(function(fs){var f=fs[0];if(!f)return;var isPdf=/pdf$/i.test(f.type)||/\.pdf$/i.test(f.name);
-   var p=isPdf?needPDF().then(function(){return f.arrayBuffer()}).then(function(buf){return g.pdfjsLib.getDocument({data:buf}).promise}).then(function(pdf){return pdf.getPage(1)}).then(function(pg){var vp=pg.getViewport({scale:1}),sc=Math.min(2.2,1500/vp.width);vp=pg.getViewport({scale:sc});var c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;return pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise.then(function(){return c.toDataURL('image/jpeg',0.72)})}):shrink(f,1500,0.72);
-   return p.then(function(img){var us=unitOpts(kind),N=8,day=S.month===ymd().slice(0,7)?ymd():S.month+'-01';
-    var cols=kind==='fk'?[['date','date',t('日期','Date','ថ្ងៃ')],['unit','sel',t('叉車','Forklift','ឡាន')],['dept','text',t('部門','Dept','ផ្នែក')],['start','time',t('開始','Start','ចាប់')],['end','time',t('結束','End','បញ្ចប់')],['hours','number',t('時數','Hours','ម៉ោង')],['m0','number',t('錶起','Meter 1','ម៉ែត្រ១')],['m1','number',t('錶迄','Meter 2','ម៉ែត្រ២')],['trips','number',t('次數','Trips','ដង')],['purpose','text',t('用途','Purpose','គោលបំណង')]]
-     :[['date','date',t('日期','Date','ថ្ងៃ')],['unit','sel',t('發電機','Generator','ម៉ាស៊ីន')],['start','time',t('開機','Start','បើក')],['end','time',t('關機','Stop','បិទ')],['hours','number',t('時數','Hours','ម៉ោង')],['kw','number','kW'],['reason','rsn',t('原因','Reason','មូលហេតុ')],['note','text',t('備註','Note','ចំណាំ')]];
-    function rowH(i){return '<tr data-row="'+i+'">'+cols.map(function(c){if(c[1]==='sel')return '<td><select data-c="'+c[0]+'">'+us.map(function(o){return '<option value="'+esc(o[0])+'">'+esc(o[0])+'</option>'}).join('')+'</select></td>';if(c[1]==='rsn')return '<td><select data-c="reason">'+REASONS.map(function(x){return '<option value="'+x[0]+'">'+esc(t(x[1],x[2],x[3]))+'</option>'}).join('')+'</select></td>';return '<td><input data-c="'+c[0]+'" type="'+c[1]+'"'+(c[1]==='number'?' step="any" inputmode="decimal"':'')+(c[0]==='date'?' value="'+day+'"':'')+(c[0]==='dept'?' list="gu-depts"':'')+'></td>'}).join('')+'</tr>'}
-    var ov=sheet('📷 '+t('看圖輸入','Type from the picture','វាយពីរូបភាព')+' · '+esc(f.name),'<datalist id="gu-depts">'+deptList().map(function(d){return '<option value="'+esc(d)+'">'}).join('')+'</datalist><div class="gu-doc"><img src="'+img+'" data-zoomdoc></div><div class="gu-note" style="margin-bottom:6px">'+t('上面是原始表單（點圖放大），下面一列一筆照著打；空白列不會存。原圖會跟著這些紀錄一起留存。','The source form is above (tap to enlarge); type one row per line below. Empty rows are ignored. The picture is kept with these records.','ទម្រង់ដើមនៅខាងលើ។ វាយមួយជួរមួយកំណត់ត្រា។')+'</div><div style="overflow-x:auto"><table class="gu-grid"><thead><tr>'+cols.map(function(c){return '<th>'+esc(c[2])+'</th>'}).join('')+'</tr></thead><tbody>'+Array.apply(null,{length:N}).map(function(_,i){return rowH(i)}).join('')+'</tbody></table></div><div class="gu-ac"><button class="gu-b" data-more>➕ '+t('再加 5 列','5 more rows','បន្ថែម ៥ ជួរ')+'</button><button class="gu-b p" data-save>💾 '+t('全部儲存','Save all','រក្សាទុកទាំងអស់')+'</button></div>',true);
-    var n=N;ov.addEventListener('click',function(e){if(e.target.closest('[data-zoomdoc]')){zoom(img);return}if(e.target.closest('[data-more]')){var tb=ov.querySelector('tbody'),lastD=(ov.querySelector('tbody tr:last-child [data-c="date"]')||{}).value||day;for(var i=0;i<5;i++){tb.insertAdjacentHTML('beforeend',rowH(n++));tb.lastElementChild.querySelector('[data-c="date"]').value=lastD}return}
-     if(e.target.closest('[data-save]')){var docId=uid('d'),made=0;ov.querySelectorAll('tbody tr').forEach(function(tr){var o={t:kind,src:'photo',docId:docId};tr.querySelectorAll('[data-c]').forEach(function(x){o[x.dataset.c]=x.type==='number'?(x.value===''?'':num(x.value)):x.value.trim()});if(!/^\d{4}-\d{2}-\d{2}$/.test(o.date))return;if(kind==='fk'&&!(num(o.trips)>0))o.trips=(fkUse(o)>0||o.dept)?1:'';if(!((kind==='fk'?fkUse(o):genUse(o))>0)&&!(kind==='fk'&&o.dept&&num(o.trips)>0))return;USE.put(o);made++});
-      if(!made){toast(t('還沒有填任何一列（至少要日期＋時間／時數／錶數）','Nothing to save yet (need date + time / hours / meter)','មិនទាន់មានអ្វីត្រូវរក្សាទុក'),'err');return}
-      USE.put({id:docId,t:'doc',kind:kind,date:(ov.querySelector('[data-c="date"]')||{}).value||day,name:f.name,photos:[img]});USE.save();ov.remove();toast('✅ '+t('已存 ','Saved ','បានរក្សាទុក ')+made+t(' 筆',' record(s)',''))}})})}).catch(function(e){alert(t('檔案讀取失敗：','Could not read the file: ','អានឯកសារបរាជ័យ៖ ')+(e&&e.message||e))})}
+ function useKey(r){
+   if(!r.t||!r.date||!unitKey(r.unit))return '';
+   const S=g.VRTLogScan,actor=S.token(String(r.emp||'').replace(/^0+(?=\d)/,'')||r.operator);
+   return JSON.stringify([r.t,r.date,unitKey(r.unit),r.start||'',r.end||'',actor,S.token(r.dept),
+    r.start||r.end?'':r.hours===''||r.hours==null?'':num(r.hours),
+    r.m0===''||r.m0==null?'':num(r.m0),r.m1===''||r.m1==null?'':num(r.m1),
+    r.start||r.end?'':num(r.trips)||0,r.start||r.end?'':S.token(r.purpose||r.reason)]);
+ }
+ function docEntry(kind,capture){
+  needScan().then(async function(scan){
+    const H=scan.common,field=(key,label,alias,type,other={})=>({key,label,alias,type,...other});
+    const allowed=unitOpts(kind).map(x=>x[0]).filter(Boolean);
+    const numbers=new Set(['hours','m0','m1','trips','kw']);
+    const keys=COLS[kind].map(([key,zh,en,km])=>{
+      const extra={date:H.date,unit:[...ALIAS.unit,'Machine No','Equipment No','發電機號','叉車號','機台號'],
+        emp:H.emp,operator:[...ALIAS.operator,...H.name],start:[...ALIAS.start,...H.tout,'Start time'],end:[...ALIAS.end,...H.tin,'End time'],reason:[...H.reason,...ALIAS.reason]};
+      return field(key,t(zh,en,km),[zh,en,km,zh+' '+en,...(extra[key]||ALIAS[key]||[])],
+        key==='date'?'date':key==='start'||key==='end'?'time':numbers.has(key)?'number':'text',
+        key==='unit'?{list:()=>allowed}:key==='dept'?{list:deptList}:key==='reason'?{options:REASONS.map(x=>[x[0],t(x[1],x[2],x[3])])}:{});
+    });
+    function normalize(o){
+      const r={...o,t:kind,date:scan.date(o.date),start:scan.time(o.start),end:scan.time(o.end)};
+      const unit=unitOf(kind,r.unit);if(unit)r.unit=unit.code;
+      numbers.forEach(k=>{if(r[k]!=null&&r[k]!=='')r[k]=Number(r[k]);});
+      if(kind==='fk'&&!(r.trips>0)&&(useOf(kind,r)>0||r.dept||r.purpose))r.trips=1;
+      if(kind==='gen'&&r.reason){
+        const reason=reasonKey(r.reason);if(reason==='other'&&r.reason!=='other')r.note=[r.note,r.reason].filter(Boolean).join(' · ');
+        r.reason=reason;
+      }
+      return r;
+    }
+    return scan.open({
+      L:t,title:kindName(kind),fields:keys,identities:['unit'],detailKeys:['start','end','m0','m1','hours','operator','emp','purpose','trips'],carry:['date','unit','emp','operator','dept'],dateOptional:true,includeSheet:name=>{
+        if(/mainten|維修|保養/i.test(name))return false;
+        return kind==='fk'?!/發電機|generator/i.test(name):!/叉車|forklift/i.test(name);
+      },
+      blank:()=>({date:S.day,unit:S.lastUse[kind]?.unit||''}),
+      hasData:o=>['start','end','m0','m1','hours','trips','dept','operator','emp','purpose','reason','kw','note'].some(k=>o[k]),
+      prepare:o=>[normalize({...o,hours:o.hours==null||o.hours===''?'':typeof o.hours==='number'?o.hours:hoursOf(o.hours)})],
+      normalize,valid:r=>!!(r.date&&r.unit&&(useOf(kind,r)>0||kind==='fk'&&r.trips>0&&(r.dept||r.purpose||r.operator||r.emp))),
+      invalid:t('請補齊日期、機台及起訖時間／時數／錶數或使用次數。','Enter date, unit and times, hours, meter readings or forklift trips.','បញ្ចូលថ្ងៃ គ្រឿង និងម៉ោង ឬចំនួនដងប្រើ។'),loadExcel:needXL,
+      commit:async(batch,file)=>{
+        const employees=await scan.staff(),docs=new Map(),items=batch.map(({row,page})=>{
+          const emp=employees.get(scan.staffId(row.emp));if(emp){row.operator=row.operator||emp.name;row.dept=row.dept||emp.dept;}
+          if(page.image){const id='UD-'+scan.hash(page.image);row.docId=id;docs.set(id,{id,t:'doc',kind,date:row.date,name:page.label,photos:[page.image]});}
+          return {...row,src:file};
+        });
+        const added=scan.plan(items,USE.rows.filter(r=>r.t===kind),useKey,'U-'+kind+'-');
+        if(added.length){
+          const before=USE.rows.slice(),dirty=USE.dirty;
+          const used=new Set(added.map(r=>r.docId).filter(Boolean));
+          for(const id of used)if(!USE.get(id))USE.put(docs.get(id));
+          added.forEach(r=>USE.put(r));USE.dirty=true;
+          if(!await USE.persist()){USE.rows=before;USE.dirty=dirty;throw Error(t('本機儲存失敗','Local save failed','រក្សាទុកមិនបាន'));}
+          S.lastUse[kind]=added.at(-1);setUsageDate(added.map(r=>r.date).sort().at(-1));USE.save();
+        }
+        toast(t('已新增 ','Added ','បានបន្ថែម ')+added.length+' · '+t('相同略過 ','Duplicates skipped ','ស្ទួន ')+(items.length-added.length));
+      }
+    },capture);
+  }).catch(e=>toast(e.message,'err'));
+ }
 
  /* ───── 柴油核對 ───── */
  function useLbl(R,v){if(!(v>0))return '—';return R.kind==='car'?f0(v)+' km':f1(v)+' hr'}
