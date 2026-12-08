@@ -318,16 +318,17 @@ function mount(el,opt){opt=opt||{};
  function setUsageDate(day){S.day=day;S.month=day.slice(0,7);S.limit=80;}
  function stopDate(r){return r.start&&r.end&&tMin(r.end)<tMin(r.start)?dayAdd(r.date,1):(r.end?r.date:'');}
  function renderOperatingLog(){
-  const rows=useRows('gen'),headers=[t('日期','Date','ថ្ងៃ'),t('機號','Generator','ម៉ាស៊ីន'),t('開機','Start','បើក'),t('關機','Stop','បិទ'),t('供電時數','Power duration','រយៈពេល'),t('操作','Action','សកម្មភាព')];
-  const tools='<div class="gu-bar"><button class="gu-b p" data-act="add">＋ '+t('登記開機','Record start','កត់ពេលបើក')+'</button>'+
+  const rows=useRows('gen'),headers=[t('日期','Date','ថ្ងៃ'),t('機號','Generator','ម៉ាស៊ីន'),t('開機','Start','បើក'),t('關機','Stop','បិទ'),t('供電時數','Power duration','រយៈពេល'),t('操作人／工號','Operators / IDs','អ្នកបើក / លេខ'),t('操作','Action','សកម្មភាព')];
+  const tools='<div class="gu-bar"><button class="gu-b p" data-act="add">＋ '+t('登記當天','Log this day','កត់ត្រាថ្ងៃនេះ')+'</button>'+
    '<button class="gu-b" data-act="camera">📷 '+t('直拍辨識','Scan with camera','ថតស្កេន')+'</button>'+
    '<button class="gu-b" data-act="doc">📥 '+t('照片／PDF／Excel','Photo / PDF / Excel','រូបថត / PDF / Excel')+'</button>'+
    '<button class="gu-b" data-act="exp">⬇ Excel</button></div>';
   const table='<div class="access-ledger"><table><thead><tr>'+headers.map(l=>'<th scope="col">'+esc(l)+'</th>').join('')+'</tr></thead><tbody>'+
    rows.slice(0,S.limit).map(r=>'<tr><td>'+esc(r.date)+'</td><td>'+esc(r.unit)+'</td><td>'+esc(r.start||'—')+'</td><td>'+esc(r.end||'—')+
     (stopDate(r)&&stopDate(r)!==r.date?'<small>'+esc(stopDate(r))+'</small>':'')+'</td><td>'+esc(r.start&&r.end?hm(spanHours(r.start,r.end)):r.start?'—':hm(genUse(r)))+
+    '</td><td>'+esc(runPeople(r).map(p=>[p.name,p.emp].filter(Boolean).join(' · ')).join('、'))+
     '</td><td><button class="gu-b" data-act="edit" data-id="'+esc(r.id)+'">'+esc(!r.end&&r.start?t('補登關機','Record stop','កត់ពេលបិទ'):t('編輯','Edit','កែ'))+'</button></td></tr>').join('')+
-   (!rows.length?'<tr><td colspan="6">'+esc(t('本期沒有供電紀錄','No power runs in this period','គ្មានកំណត់ត្រា'))+'</td></tr>':'')+'</tbody></table></div>';
+   (!rows.length?'<tr><td colspan="7">'+esc(t('本期沒有供電紀錄','No power runs in this period','គ្មានកំណត់ត្រា'))+'</td></tr>':'')+'</tbody></table></div>';
   body.innerHTML=tools+'<div class="gu-bar">'+useFilters('gen')+'</div><p>'+rows.length+' '+t('筆','runs','ជួរ')+'</p>'+table+
    (rows.length>S.limit?'<button class="gu-b" data-act="showmore">'+t('更多','More','បន្ថែម')+'</button>':'')+
    '<p><a href="ac_sec_passes_v1.html?tab=gen">'+t('設備維修與保養','Equipment maintenance','ថែទាំឧបករណ៍')+' ↗</a></p>';
@@ -364,7 +365,12 @@ function mount(el,opt){opt=opt||{};
   ACT.madd=function(){editMaint(kind,null)};ACT.medit=function(a){editMaint(kind,USE.get(a.dataset.id))}}
  function barRows(pairs,color){pairs.sort(function(a,b){return b[1]-a[1]});var mx=pairs.length?pairs[0][1]||1:1;return pairs.map(function(p){return '<div class="br"><span>'+esc(p[0])+'</span><span class="bt"><i style="width:'+Math.max(3,p[1]/mx*100)+'%;--c:'+color+'"></i></span><span class="bv">'+hm(p[1])+'</span></div>'}).join('')}
  function unitOpts(kind,cur){var o=units(kind).map(function(u){return [u.code,u.code+(u.name?' · '+u.name:'')]});if(cur&&!o.some(function(x){return unitKey(x[0])===unitKey(cur)}))o.unshift([cur,cur]);if(!o.length)o=[['','—']];return o}
- function editUse(kind,r){var isNew=!r,prior=S.lastUse[kind],quick=kind==='gen'&&opt.security&&(isNew||!!r.start);r=r?JSON.parse(JSON.stringify(r)):{t:kind,date:prior?.date||S.day,unit:prior?.unit||(units(kind)[0]||{}).code||'',dept:prior?.dept||'',operator:prior?.operator||'',emp:prior?.emp||'',trips:kind==='fk'?1:'',reason:kind==='gen'&&!quick?'cut':''};r.photos=r.photos||[];
+ function runPeople(r){return Array.isArray(r.operators)?r.operators:r.operator||r.emp?[{emp:r.emp||'',name:r.operator||''}]:[];}
+ function editUse(kind,r){
+  const timePicker=kind==='gen'&&opt.operatingLog&&opt.timePicker?.intervals?opt.timePicker:null;
+  const isNew=!r,prior=S.lastUse[kind],quick=kind==='gen'&&opt.security&&(isNew||!!r.start);
+  r=r?JSON.parse(JSON.stringify(r)):{t:kind,date:timePicker?S.day:prior?.date||S.day,unit:prior?.unit||(units(kind)[0]||{}).code||'',dept:timePicker?'':prior?.dept||'',operator:timePicker?'':prior?.operator||'',emp:timePicker?'':prior?.emp||'',trips:kind==='fk'?1:'',reason:kind==='gen'&&!quick?'cut':''};
+  r.photos=r.photos||[];
   var F=kind==='fk'?[
     {row:[{k:'date',label:t('日期','Date','កាលបរិច្ឆេទ'),type:'date',req:1},{k:'unit',label:t('哪一台','Forklift','ឡានស្ទូច'),type:'select',opts:unitOpts('fk',r.unit)}]},
     {row:[{k:'dept',label:t('使用部門','Department','ផ្នែក'),list:'gu-depts',ph:'W/H',req:1},{k:'operator',label:t('操作人','Operator','អ្នកបើក')}]},{k:'emp',label:t('操作人工號','Operator ID','លេខបុគ្គលិក')},
@@ -377,24 +383,19 @@ function mount(el,opt){opt=opt||{};
     {row:[{k:'reason',label:t('原因','Reason','មូលហេតុ'),type:'select',opts:REASONS.map(function(x){return [x[0],t(x[1],x[2],x[3])]})},{k:'kw',label:t('負載 kW','Load kW','បន្ទុក kW'),type:'number'}]},
     {row:[{k:'m0',label:t('小時錶 起','Hour meter start','ម៉ែត្រចាប់ផ្តើម'),type:'number'},{k:'m1',label:t('小時錶 迄','Hour meter end','ម៉ែត្របញ្ចប់'),type:'number'}]},
     {row:[{k:'emp',label:t('操作人工號','Operator ID','លេខបុគ្គលិក')},{k:'operator',label:t('操作人','Operator','អ្នកបើក')}]},{k:'note',label:t('備註','Note','កំណត់ចំណាំ')}];
-  const timePicker=kind==='gen'&&opt.operatingLog&&opt.timePicker;
   if(timePicker){
     const fields=F.flatMap(f=>f.row||[f]);
-    const order=['date','start','end','unit','operator','emp','reason','note'];
-    if(!quick)order.push('hours','kw','m0','m1');
-    F=order.map(key=>{
-      const f=fields.find(field=>field.k===key);
-      if(f.type==='time'){
-        const label=key==='start'?t('開機時間','Start time','ម៉ោងបើក'):t('關機時間','Stop time','ម៉ោងបិទ');
-        return {html:timePicker.field({key,label,value:r[key],attribute:'data-k',tr:t})};
-      }
-      if(key==='reason'){
-        const reasons=f.opts.filter(([value])=>!['test','maint'].includes(value)||value===r.reason);
-        if(r.reason&&!reasons.some(([value])=>value===r.reason))reasons.push([r.reason,reasonName(r.reason)]);
-        return {...f,opts:[['',t('選填','Optional','ជាជម្រើស')],...reasons]};
-      }
-      return f;
-    });
+    const get=key=>fields.find(f=>f.k===key);
+    const times=timePicker.intervals({pairs:[[r.start,r.end]],multiple:isNew,tr:t,labels:[
+      t('開機時間','Start time','ម៉ោងបើក'),t('關機時間','Stop time','ម៉ោងបិទ')]});
+    const people=timePicker.people({values:runPeople(r),multiple:true,datalist:'gu-run-people',tr:t,labels:[
+      t('操作人','Operator','អ្នកបើក'),t('工號','Employee ID','លេខបុគ្គលិក')]});
+    const reason=get('reason');
+    const reasons=reason.opts.filter(([value])=>!['test','maint'].includes(value)||value===r.reason);
+    if(r.reason&&!reasons.some(([value])=>value===r.reason))reasons.push([r.reason,reasonName(r.reason)]);
+    F=[get('date'),{html:times},get('unit'),{html:people+'<datalist id="gu-run-people"></datalist>'},
+      {...reason,opts:[['',t('選填','Optional','ជាជម្រើស')],...reasons]},get('note')];
+    if(!quick)F.push(...['hours','kw','m0','m1'].map(get));
   }else if(quick){
     F=F.slice(0,2);
     F[1].row=F[1].row.slice(0,2);
@@ -406,37 +407,95 @@ function mount(el,opt){opt=opt||{};
   if(timePicker){
     ov.classList.add('gu-entry-stack');
     timePicker.bind(ov,t);
+    const lookup=async event=>{
+      const input=event.target.closest('[data-person-id]');
+      if(!input)return;
+      const scan=await needScan(),roster=await scan.staff();
+      if(!input.isConnected)return;
+      const key=scan.staffId(input.value),name=input.closest('[data-person]').querySelector('[data-person-name]');
+      const list=ov.querySelector('#gu-run-people');
+      list.innerHTML=[...roster.entries()].filter(([id])=>id.includes(key)).slice(0,45)
+        .map(([id,p])=>'<option value="'+esc(id)+'" label="'+esc(p.name)+'"></option>').join('');
+      if(!name.value||name.value===name.dataset.autofill){
+        name.value=roster.get(key)?.name||'';name.dataset.autofill=name.value;
+      }
+    };
+    ov.addEventListener('input',lookup);
+    ov.addEventListener('focusin',lookup);
   }
   ov.querySelectorAll('input[type="time"]').forEach(input=>input.step='1');
-  function doSave(again){
-   if(timePicker&&!timePicker.validate(ov,t))return;
-   readForm(ov,r);
-   const openRun=quick&&opt.operatingLog&&r.start&&!r.end;
-   if(quick&&(!r.unit||tMin(r.start)==null||!openRun&&(tMin(r.end)==null||spanHours(r.start,r.end)<=0))){
-     toast(t('請選機號並填寫開機、關機時間','Choose a unit and enter both start and stop times','ជ្រើសលេខម៉ាស៊ីន រួចបំពេញម៉ោងបើក និងបិទ'),'err');return;
-   }
-   if(quick&&isNew){r.hours='';}
-if(!/^\d{4}-\d{2}-\d{2}$/.test(r.date)){toast(t('請填日期','Please enter the date','សូមបញ្ចូលកាលបរិច្ឆេទ'),'err');return}
-   if(kind==='fk'&&!r.dept){toast(t('請填使用部門','Please enter the department','សូមបញ្ចូលផ្នែក'),'err');return}
-   if(!openRun&&!(useOf(kind,r)>0)&&!(kind==='fk'&&num(r.trips)>0)){toast(t('請填開始／結束時間、時數或錶數','Enter start/end time, hours or meter readings','សូមបញ្ចូលម៉ោង ឬម៉ែត្រ'),'err');return}
-   if(ov.saving)return;
-   ov.saving=true;
-   return needScan().then(async function(scan){
-     if(USE.live(kind).some(other=>other.id!==r.id&&(!opt.operatingLog||powerRun(other))&&(useKey(other)===useKey(r)||opt.operatingLog&&sameStart(other,r)))){
-       toast(t('相同機台使用紀錄已存在','Matching usage entry already exists','កំណត់ត្រាមានរួច'),'err');return;
-     }
-     if(!r.id){
-       const added=scan.plan([r],USE.rows.filter(x=>x.t===kind),useKey,'U-'+kind+'-');
-       if(!added.length){toast(t('相同機台使用紀錄已存在','Matching usage entry already exists','កំណត់ត្រាមានរួច'),'err');return;}
-       r=added[0];
-     }
-     const emp=(await scan.staff()).get(scan.staffId(r.emp));
-     if(emp){r.operator=r.operator||emp.name;r.dept=r.dept||emp.dept;}
-     if(!r.src)r.src='manual';const before=USE.rows.slice(),dirty=USE.dirty;
-     USE.put(r);USE.dirty=true;
-     if(!await USE.persist()){USE.rows=before;USE.dirty=dirty;throw Error(t('本機儲存失敗','Local save failed','រក្សាទុកមិនបាន'));}
-     S.lastUse[kind]=r;setUsageDate(r.date);USE.save();ov.remove();toast('✅ '+t('已儲存','Saved','បានរក្សាទុក'));if(again)editUse(kind,null);
-   }).catch(e=>toast(e.message,'err')).finally(()=>{ov.saving=false})}
+  async function doSave(again){
+    if(ov.saving)return;
+    const pairs=timePicker?timePicker.readIntervals(ov,t):null;
+    if(timePicker&&!pairs)return;
+    readForm(ov,r);
+    const people=timePicker?timePicker.readPeople(ov).filter(p=>p.emp||p.name):[];
+    if(timePicker&&!timePicker.distinctPeople(people)){
+      toast(t('人員上限 10 位，請移除重複的工號或姓名。','Use up to 10 people and remove duplicate IDs or names.','អតិបរមា ១០ នាក់។ សូមលុបលេខ ឬឈ្មោះដដែល។'),'err');
+      return;
+    }
+    const selected=pairs?.filter(p=>p.some(Boolean));
+    const records=timePicker?(selected.length?selected:[['','']]).map(([start,end])=>({...r,start,end})): [r];
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(r.date)){toast(t('請填日期','Please enter the date','សូមបញ្ចូលកាលបរិច្ឆេទ'),'err');return;}
+    if(kind==='fk'&&!r.dept){toast(t('請填使用部門','Please enter the department','សូមបញ្ចូលផ្នែក'),'err');return;}
+    for(const entry of records){
+      const openRun=quick&&opt.operatingLog&&entry.start&&!entry.end;
+      if(quick&&(!entry.unit||tMin(entry.start)==null||!openRun&&(tMin(entry.end)==null||spanHours(entry.start,entry.end)<=0))){
+        toast(t('請選機號及有效的開關機時間。可先記開機，關機後再補。','Choose a unit and valid times. You can record startup first.','ជ្រើសលេខម៉ាស៊ីន និងម៉ោងត្រឹមត្រូវ។'),'err');
+        return;
+      }
+      if(quick&&isNew)entry.hours='';
+      if(!openRun&&!(useOf(kind,entry)>0)&&!(kind==='fk'&&num(entry.trips)>0)){
+        toast(t('請填開始／結束時間、時數或錶數','Enter start/end time, hours or meter readings','សូមបញ្ចូលម៉ោង ឬម៉ែត្រ'),'err');
+        return;
+      }
+    }
+    ov.saving=true;
+    try{
+      const scan=await needScan();
+      const roster=await scan.staff();
+      if(timePicker){
+        const operators=people.map(p=>({emp:p.emp,name:p.name||roster.get(scan.staffId(p.emp))?.name||''}));
+        for(const entry of records){
+          entry.operators=operators;
+          entry.emp=operators[0]?.emp||'';
+          entry.operator=operators[0]?.name||'';
+          entry.dept=entry.emp===r.emp?r.dept||'':'';
+        }
+      }
+      const storeRecords=async()=>{
+        if(timePicker){
+          const snapshot=await idbGet(USE.key);
+          USE.mergeIn(snapshot?.rows||[]);
+          const current=r.id&&USE.get(r.id);
+          if(r.id&&(!current||current._del||current._deleted||current.updatedAt!==r.updatedAt))
+            throw Error(t('這筆已有變更，請重新開啟再編輯。','This run has changed. Open it again before editing.','កំណត់ត្រាបានផ្លាស់ប្តូរ។ សូមបើកម្ដងទៀត។'));
+        }
+        const existing=USE.live(kind).filter(other=>other.id!==r.id&&(!opt.operatingLog||powerRun(other)));
+        const conflict=(a,b)=>useKey(a)===useKey(b)||opt.operatingLog&&sameStart(a,b);
+        if(records.some((entry,i)=>existing.some(other=>conflict(entry,other))||records.slice(0,i).some(other=>conflict(entry,other))))
+          throw Error(t('時間有重複或已有相同機台紀錄。','Duplicate times or a matching unit record already exists.','ម៉ោង ឬកំណត់ត្រាម៉ាស៊ីនស្ទួន។'));
+        const added=isNew?scan.plan(records,USE.rows.filter(x=>x.t===kind),useKey,'U-'+kind+'-'):records;
+        if(added.length!==records.length)throw Error(t('相同機台使用紀錄已存在','Matching usage entry already exists','កំណត់ត្រាមានរួច'));
+        const before=USE.rows.slice(),dirty=USE.dirty;
+        for(const entry of added){
+          const emp=roster.get(scan.staffId(entry.emp));
+          if(emp){entry.operator=entry.operator||emp.name;entry.dept=entry.dept||emp.dept;}
+          if(!entry.src)entry.src='manual';
+          USE.put(entry);
+        }
+        USE.dirty=true;
+        if(!await USE.persist()){USE.rows=before;USE.dirty=dirty;throw Error(t('本機儲存失敗','Local save failed','រក្សាទុកមិនបាន'));}
+        S.lastUse[kind]=added[0];setUsageDate(r.date);USE.save();
+        return added.length;
+      };
+      const count=await (timePicker&&navigator.locks?navigator.locks.request('ga-usage-generator-save',storeRecords):storeRecords());
+      ov.remove();
+      toast('✅ '+t('已儲存','Saved','បានរក្សាទុក')+(timePicker?' · '+count:''));
+      if(again)editUse(kind,null);
+    }catch(e){toast(e.message,'err');}
+    finally{ov.saving=false;}
+  }
   ov.addEventListener('click',function(e){if(e.target.closest('[data-save]'))doSave(false);else if(e.target.closest('[data-save2]'))doSave(true);else if(e.target.closest('[data-del]')){if(confirm(t('刪除這筆紀錄？','Delete this record?','លុបកំណត់ត្រានេះ?'))){USE.remove(r.id);USE.save();ov.remove()}}else if(e.target.closest('[data-doc]')){var d=USE.get(r.docId);if(d&&d.photos&&d.photos[0])zoom(d.photos[0]);else toast(t('這台裝置沒有那張原始表單（下載雲端後再看）','Source form is not on this device yet','មិនមានទម្រង់ដើម'),'err')}})}
 
  /* ───── 保養維修（跟運轉紀錄放一起） ───── */
@@ -469,8 +528,8 @@ if(!/^\d{4}-\d{2}-\d{2}$/.test(r.date)){toast(t('請填日期','Please enter the
   }).catch(e=>toast(e.message,'err'));}
  function exportUse(kind){needXL().then(function(){var X=g.XLSX,cols=COLS[kind],rows=useRows(kind);
    if(opt.operatingLog){
-     const wb=X.utils.book_new(),table=[['Date','Generator No','Start','Stop','Stop date','Usage hr'],
-       ...rows.map(r=>[r.date,r.unit,r.start||'',r.end||'',stopDate(r),r.start&&r.end?r2(spanHours(r.start,r.end)):''])];
+     const wb=X.utils.book_new(),table=[['Date','Generator No','Start','Stop','Stop date','Usage hr','Employee ID','Operator','Reason'],
+       ...rows.map(r=>[r.date,r.unit,r.start||'',r.end||'',stopDate(r),r.start&&r.end?r2(spanHours(r.start,r.end)):'',runPeople(r).map(p=>p.emp).join(' / '),runPeople(r).map(p=>p.name).join(' / '),reasonName(r.reason)])];
      X.utils.book_append_sheet(wb,X.utils.aoa_to_sheet(table),'Generator');
      X.writeFile(wb,'Generator_runs_'+ymd()+'.xlsx');return;
    }
