@@ -278,6 +278,7 @@
   async function open(options,capture) {
     const L=options.L, file=await pick(capture,options.accept);
     if(!file)return;
+    if(options.onFile&&await options.onFile(file))return;
     const dialog=document.createElement('dialog');
     dialog.style.cssText='width:min(94vw,850px);max-height:90vh;border:1px solid #aab8ba;border-radius:14px;padding:12px;background:Canvas;color:CanvasText;box-sizing:border-box;z-index:2147483647';
     dialog.setAttribute('aria-label',options.title);
