@@ -377,7 +377,25 @@ function mount(el,opt){opt=opt||{};
     {row:[{k:'reason',label:t('原因','Reason','មូលហេតុ'),type:'select',opts:REASONS.map(function(x){return [x[0],t(x[1],x[2],x[3])]})},{k:'kw',label:t('負載 kW','Load kW','បន្ទុក kW'),type:'number'}]},
     {row:[{k:'m0',label:t('小時錶 起','Hour meter start','ម៉ែត្រចាប់ផ្តើម'),type:'number'},{k:'m1',label:t('小時錶 迄','Hour meter end','ម៉ែត្របញ្ចប់'),type:'number'}]},
     {row:[{k:'emp',label:t('操作人工號','Operator ID','លេខបុគ្គលិក')},{k:'operator',label:t('操作人','Operator','អ្នកបើក')}]},{k:'note',label:t('備註','Note','កំណត់ចំណាំ')}];
-  if(quick){
+  const timePicker=kind==='gen'&&opt.operatingLog&&opt.timePicker;
+  if(timePicker){
+    const fields=F.flatMap(f=>f.row||[f]);
+    const order=['date','start','end','unit','operator','emp','reason','note'];
+    if(!quick)order.push('hours','kw','m0','m1');
+    F=order.map(key=>{
+      const f=fields.find(field=>field.k===key);
+      if(f.type==='time'){
+        const label=key==='start'?t('開機時間','Start time','ម៉ោងបើក'):t('關機時間','Stop time','ម៉ោងបិទ');
+        return {html:timePicker.field({key,label,value:r[key],attribute:'data-k',tr:t})};
+      }
+      if(key==='reason'){
+        const reasons=f.opts.filter(([value])=>!['test','maint'].includes(value)||value===r.reason);
+        if(r.reason&&!reasons.some(([value])=>value===r.reason))reasons.push([r.reason,reasonName(r.reason)]);
+        return {...f,opts:[['',t('選填','Optional','ជាជម្រើស')],...reasons]};
+      }
+      return f;
+    });
+  }else if(quick){
     F=F.slice(0,2);
     F[1].row=F[1].row.slice(0,2);
   }
@@ -385,8 +403,14 @@ function mount(el,opt){opt=opt||{};
    '<datalist id="gu-depts">'+deptList().map(function(d){return '<option value="'+esc(d)+'">'}).join('')+'</datalist>'+formHtml(F,r)+(quick?'<div class="gu-hint">'+t('關機時間早於開機時間時，計到隔天。','A stop time earlier than the start is on the following day.','ម៉ោងបិទមុនម៉ោងបើក គិតជាថ្ងៃបន្ទាប់។')+'</div>':'<div class="gu-hint">'+t('時數留空會用「結束−開始」算；有填錶數起迄就以錶數為準。','Leave Hours empty to use End − Start; when both meter readings are filled the meter difference is used.','ទុកម៉ោងទទេ នោះគណនាពី បញ្ចប់ − ចាប់ផ្តើម។')+'</div>')+'<div class="gu-f"><label>📷 '+t('照片（錶數、表單，最多 2 張）','Photos (meter / form, max 2)','រូបថត (អតិបរមា ២)')+'</label><div data-pw></div></div>'+(r.docId?'<div class="gu-ac"><button class="gu-b" data-doc>📎 '+t('看原始表單','View source form','មើលទម្រង់ដើម')+'</button></div>':'')+
    '<div class="gu-ac">'+(r.emp?'<a class="gu-b" href="https://saintdou-weng.github.io/psjhr/#empno-'+encodeURIComponent(r.emp)+'" target="_blank" rel="noopener">PSJHR ↗</a>':'')+'<button class="gu-b p" data-save>💾 '+t('儲存','Save','រក្សាទុក')+'</button>'+(isNew?'<button class="gu-b" data-save2>💾➕ '+t('儲存並再記一筆','Save & add another','រក្សាទុក ហើយបន្ថែមទៀត')+'</button>':'<button class="gu-b r" data-del>🗑 '+t('刪除','Delete','លុប')+'</button>')+'</div>');
   var pw=ov.querySelector('[data-pw]');function drawP(){pw.innerHTML=photosHtml(r.photos,2)}drawP();bindPhotos(pw,r.photos,2,560,drawP);
+  if(timePicker){
+    ov.classList.add('gu-entry-stack');
+    timePicker.bind(ov,t);
+  }
   ov.querySelectorAll('input[type="time"]').forEach(input=>input.step='1');
-  function doSave(again){readForm(ov,r);
+  function doSave(again){
+   if(timePicker&&!timePicker.validate(ov,t))return;
+   readForm(ov,r);
    const openRun=quick&&opt.operatingLog&&r.start&&!r.end;
    if(quick&&(!r.unit||tMin(r.start)==null||!openRun&&(tMin(r.end)==null||spanHours(r.start,r.end)<=0))){
      toast(t('請選機號並填寫開機、關機時間','Choose a unit and enter both start and stop times','ជ្រើសលេខម៉ាស៊ីន រួចបំពេញម៉ោងបើក និងបិទ'),'err');return;
