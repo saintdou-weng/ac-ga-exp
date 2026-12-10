@@ -388,6 +388,8 @@ html,body{max-width:100%;overflow-x:hidden}
 <script src="shared/chart.umd.min.js?v=4.4.1-local-20260824" onerror="this.onerror=null;this.src='https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js'"></script>
 <link rel="stylesheet" href="shared/ga.css?v=3.9.36" onerror="this.onerror=null;this.href='https://saintdou-weng.github.io/ac-ga-exp/shared/ga.css?v=3.9.36'">
 <script src="shared/ga-core.js?v=20261202dg5"></script>
+<script src="shared/vrt-photo-panel-v1.js?v=20261210.2"></script>
+<script src="shared/vrt-photo-panel-v1.js?v=20261210.2"></script>
 <script src="shared/ga-cloud-diagnostic.js?v=3.9.23"></script>
 <script src="shared/ga-data.js?v=3.9.26"></script>
 <script src="shared/ga-import.js?v=20261113-xlsb"></script>
@@ -488,6 +490,8 @@ if(typeof GA==="undefined"){document.write('<scr'+'ipt src="https://saintdou-wen
     <div id="tabs"></div>
 <div class="vrt-forecast-ref" style="margin:14px auto;padding:10px 12px;max-width:1280px;text-align:center;position:relative;clear:both"><a href="https://saintdou-weng.github.io/ac-admin/apps/admin/forecast_variance.html?scope=ga" target="_blank" rel="noopener" style="display:inline-block;padding:8px 14px;border:1px solid #64748b;border-radius:9px;background:#f8fafc;color:#0f172a;font-weight:700;text-decoration:none">📈 智能推算與差異分析 · Forecast &amp; Variance ↗</a></div>
 
+    <div id="procPhotoPanel"></div>
+    <div id="procPhotoPanel"></div>
     <div id="grid"></div>
     <div id="btns">
       <button class="bbtn" id="pbtn" onclick="openMod()" data-pr="pbtn0">📋 預覽 (0)</button>
@@ -1046,6 +1050,14 @@ const allItems=()=>{
   return [...base,...custom].filter(i=>!hiddenItems[i.id]);
 };
 const ordItems=()=>allItems().filter(i=>ords[i.id]?.qty>0);
+/* 2026-12-10 Paul：像 PSJHR 員工照片，直接看採購用品有幾個有照片、幾個沒有，點開（搜尋到那個用品）補照片 */
+function procPhotoPanel(){try{if(!window.VRTPhotoPanel)return;const box=document.getElementById('procPhotoPanel');if(!box)return;const its=allItems().filter(i=>!(typeof hiddenItems!=='undefined'&&hiddenItems[i.id]));
+ VRTPhotoPanel.render(box,{title:'🛒 '+L3('採購用品照片','Procurement item photos','រូបថតសម្ភារៈទិញ'),items:its.map(i=>{const u=itemPhotoUrl(i.id);const lb=lang==='zh'?(i.cn||i.name):(i.name||i.cn);const ph=itemSettings&&itemSettings[i.id]&&itemSettings[i.id].photo;return {id:i.id,label:lb,name:lb,photos:u?[u]:[],at:(ph&&(ph.at||ph.updatedAt))||''};}),
+  open:id=>{const it=its.find(x=>String(x.id)===String(id));if(!it)return;const q=it.cn||it.name;const inp=document.getElementById('sinput');if(inp)inp.value=q;onSrch(q);const g=document.getElementById('grid');if(g)g.scrollIntoView({behavior:'smooth',block:'start'});},L:L3,max:12});}catch(err){console.warn('proc photo panel',err);}}
+/* 2026-12-10 Paul：像 PSJHR 員工照片，直接看採購用品有幾個有照片、幾個沒有，點開（搜尋到那個用品）補照片 */
+function procPhotoPanel(){try{if(!window.VRTPhotoPanel)return;const box=document.getElementById('procPhotoPanel');if(!box)return;const its=allItems().filter(i=>!(typeof hiddenItems!=='undefined'&&hiddenItems[i.id]));
+ VRTPhotoPanel.render(box,{title:'🛒 '+L3('採購用品照片','Procurement item photos','រូបថតសម្ភារៈទិញ'),items:its.map(i=>{const u=itemPhotoUrl(i.id);const lb=lang==='zh'?(i.cn||i.name):(i.name||i.cn);return {id:i.id,label:lb,name:lb,photos:u?[u]:[],at:(itemSettings&&itemSettings[i.id]&&itemSettings[i.id].photo&&(itemSettings[i.id].photo.at||itemSettings[i.id].photo.updatedAt))||''};}),
+  open:id=>{const it=its.find(x=>String(x.id)===String(id));if(!it)return;const q=it.cn||it.name;const inp=document.getElementById('sinput');if(inp)inp.value=q;onSrch(q);const g=document.getElementById('grid');if(g)g.scrollIntoView({behavior:'smooth',block:'start'});},L:L3,max:12});}catch(err){console.warn('proc photo panel',err);}}
 const totalN=()=>ordItems().length;
 const getUnit=(id)=>itemSettings[id]?.unit||"pcs";
 const getSafety=(id)=>{
@@ -1265,6 +1277,7 @@ function bootApp(){
 // RENDER PO
 // ════════════════════════════════
 function render(){
+  clearTimeout(window.__ppT);window.__ppT=setTimeout(procPhotoPanel,300);
   document.querySelectorAll(".lang-sw button").forEach(b=>
     b.classList.toggle("on",(lang==="zh"&&b.textContent==="中")||(lang==="en"&&b.textContent==="EN")));
   const n=totalN();
