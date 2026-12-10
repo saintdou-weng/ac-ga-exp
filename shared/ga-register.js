@@ -110,7 +110,12 @@ function mount(el,cfg){
   el.querySelector('.gr-k').innerHTML=cards.join('');
   el.querySelector('.gr-ch').innerHTML=[['all',''+T('全部')+' '+L.length]].concat(cfg.cats.map(function(c){return[c.k,c.ic+' '+catName(c.k)]})).map(function(x){return '<button class="'+(S.cat===x[0]?'on':'')+'" data-ch="'+x[0]+'">'+esc(x[1])+'</button>'}).join('');
   el.querySelector('.gr-lw').innerHTML=listHtml(filtered(S.cat,S.q));
+  photoPanel(L);
  }
+ /* 2026-12-10 Paul：設備／工具要跟生產一樣列出有照片幾個、沒照片幾個，可點進去看明細（共用 VRTPhotoPanel） */
+ function photoPanel(L){try{if(cfg.photoPanel===false)return;var box=el.querySelector('.gr-pp');if(!box){box=document.createElement('div');box.className='gr-pp';var lw=el.querySelector('.gr-lw');lw.parentNode.insertBefore(box,lw)}
+  if(!g.VRTPhotoPanel){photoPanel.n=(photoPanel.n||0)+1;if(photoPanel.n<25)setTimeout(function(){photoPanel(live())},800);return}
+  VRTPhotoPanel.render(box,{title:'📷 '+grL('設備／工具標準照片','Equipment / tool photos','រូបថតស្តង់ដារឧបករណ៍'),items:(L||live()).map(function(r){return {id:r.id,label:r.code,name:NM(r)||'',photos:(r.photos||[]).filter(Boolean),at:r.updatedAt||''}}),open:function(id){openDetail(id)},L:grL})}catch(e){if(g.console)console.warn('gr photo panel',e)}}
  /* ---------- overlay ---------- */
  function sheet(title,body,tabs){var ov=document.createElement('div');ov.className='gr-ov';ov.innerHTML='<div class="gr-sh"><div class="gr-hd"><h3>'+title+'</h3><button class="gr-x">✕</button></div>'+(tabs||'')+'<div class="gr-bd">'+body+'</div></div>';ov.addEventListener('click',function(e){if(e.target===ov||e.target.closest('.gr-x'))ov.remove()});document.body.appendChild(ov);return ov}
  function openList(key){
