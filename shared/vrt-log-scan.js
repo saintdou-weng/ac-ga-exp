@@ -64,6 +64,7 @@
     return map;
   }
   function tableRows(lines,options) {
+    if(options.parseRows)return options.parseRows(lines,options);
     const fields=options.fields;
     const viable=m=>(m.date!=null||options.dateOptional)&&(options.identities||[]).some(key=>m[key]!=null);
     let header=-1,map={},score=0,lastDate='';
@@ -244,7 +245,7 @@
       try{
         const rows=tableRows(await recognize(candidate),{...options,positioned:true});
         if(rows.length>best.length){best=rows;bestCanvas=candidate;}
-        if(rows.length&&(!options.rotatePaper||rows.filter(r=>date(r.date||r.inDate)&& (r.emp||r.name)&& (time(r.inTime)||time(r.outTime))).length>=Math.max(1,Math.ceil(rows.length*0.6))))break;
+        if(rows.length&&(!options.rotatePaper||options.parseRows||rows.filter(r=>date(r.date||r.inDate)&& (r.emp||r.name)&& (time(r.inTime)||time(r.outTime))).length>=Math.max(1,Math.ceil(rows.length*0.6))))break;
       }catch(e){error=e.message;break;}
     }
     return [{label:file.name,rows:best,image:previewImage(bestCanvas),error:best.length?'':error}];
