@@ -101,6 +101,28 @@
     return out;
   }
 
+
+  function accessFallback(lines){
+    const out=[];
+    for(const cells of lines){
+      const dIndex=cells.findIndex(c=>date(c.value));
+      if(dIndex<0)continue;
+      const d=date(cells[dIndex].value);
+      const after=cells.slice(dIndex+1);
+      const idIndex=after.findIndex(c=>/^\d{4,6}$/.test(normalize(c.value)));
+      if(idIndex<0)continue;
+      const emp=normalize(after[idIndex].value);
+      const name=after.slice(0,idIndex).map(c=>c.value).join(' ');
+      const tail=after.slice(idIndex+1);
+      const times=tail.map((c,i)=>({i,v:time(c.value)})).filter(c=>c.v);
+      if(!times.length)continue;
+      // Only use time-like cells to the right of the employee ID.
+      const a=times[0],b=times[1];
+      out.push({date:d,inDate:d,emp,name,inTime:a.v,outTime:b?.v||'',note:'OCR fallback — review all fields'});
+    }
+    return out;
+  }
+
   function wordLines(words) {
     const lines=[];
     for(const w of words.slice().sort((a,b)=>a.y-b.y||a.x-b.x)){
@@ -165,6 +187,7 @@
         .then(()=>within(g.Tesseract.createWorker('eng+chi_tra+khm',1,{workerPath:ocrBase+'worker.min.js'}),45000,'OCR model loading timed out'))
         .catch(error=>{workerPromise=null;throw error;});
       const worker=await workerPromise;
+      await worker.setParameters({tessedit_pageseg_mode:'11',preserve_interword_spaces:'1'});
       const {data}=await within(worker.recognize(image),45000,'OCR recognition timed out');
       return wordLines((data.words||[]).filter(w=>w.text&&w.bbox).map(w=>({
         value:w.text,x:w.bbox.x0,right:w.bbox.x1,y:(w.bbox.y0+w.bbox.y1)/2,h:w.bbox.y1-w.bbox.y0
@@ -243,7 +266,9 @@
     for(const angle of angles){
       const candidate=angle?rotatedCanvas(c,angle):c;
       try{
-        const rows=tableRows(await recognize(candidate),{...options,positioned:true});
+        const lines=await recognize(candidate);
+        let rows=tableRows(lines,{...options,positioned:true});
+        if(options.accessFallback){const fallback=accessFallback(lines);const score=rs=>rs.filter(r=>date(r.date||r.inDate)&&r.emp&&(time(r.inTime)||time(r.outTime))).length;if(score(fallback)>score(rows))rows=fallback;}
         if(rows.length>best.length){best=rows;bestCanvas=candidate;}
         if(rows.length&&(!options.rotatePaper||options.parseRows||rows.filter(r=>date(r.date||r.inDate)&& (r.emp||r.name)&& (time(r.inTime)||time(r.outTime))).length>=Math.max(1,Math.ceil(rows.length*0.6))))break;
       }catch(e){error=e.message;break;}
@@ -378,7 +403,7 @@
     tin:['Time In','Check In','In Time','Arrival','進入時間','入廠時間','進廠時間','入倉時間','到廠時間','遲到時間','上班時間','ម៉ោងចូល'],
     tout:['Time Out','Check Out','Out Time','Departure','離開時間','出廠時間','離廠時間','出倉時間','下班時間','ម៉ោងចេញ']
   };
-  const api={date,time,period,token,hash,plan,tableRows,wordLines,common,open,staff,staffId};
+  const api={date,time,period,token,hash,plan,tableRows,wordLines,accessFallback,common,open,staff,staffId};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
   else g.VRTLogScan=api;
 })(typeof window==='undefined'?globalThis:window);
