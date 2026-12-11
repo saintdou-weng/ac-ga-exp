@@ -11,7 +11,9 @@
     if(typeof value==='number' && value>=20000 && value<80000) {
       return new Date(Date.UTC(1899,11,30)+Math.floor(value)*86400000).toISOString().slice(0,10);
     }
-    const s=normalize(value).replace(/\s*([/.-])\s*/g,'$1');
+    let s=normalize(value).replace(/\s*([/.-])\s*/g,'$1');
+    if(/^\d{6}$/.test(s))s=s.slice(0,2)+'/'+s.slice(2,4)+'/'+s.slice(4);
+    if(/^\d{1,2}\s+\d{1,2}\s+\d{2,4}$/.test(s))s=s.replace(/\s+/g,'/');
     const m=s.match(/^(\d{4})[/.-](\d{1,2})[/.-](\d{1,2})(?:$|[ T])/);
     const d=s.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2}|\d{4})(?:$|[ T])/);
     const a=m?[+m[1],+m[2],+m[3]]:d?[+d[3]+(d[3].length===2?2000:0),+d[2],+d[1]]:null;
@@ -28,7 +30,7 @@
     }
     const s=normalize(value);
     const m=s.match(/^(\d{1,2})\s*[:.hH]\s*(\d{2})(?::(\d{2}))?\s*([ap]m)?$/i)||
-      s.match(/^(\d{2})(\d{2})$/);
+      s.match(/^(\d{1,2})\s+(\d{2})$/)||s.match(/^(\d{1,2})(\d{2})$/);
     if(!m||+m[2]>59||+m[3]>59||+m[1]>(m[4]?12:23)||m[4]&&+m[1]===0)return '';
     const h=m[4]?(+m[1]%12)+(/^p/i.test(m[4])?12:0):+m[1];
     return pad(h)+':'+m[2]+(exact&&+m[3]?':'+m[3]:'');
@@ -182,6 +184,12 @@
       im.onerror=()=>{URL.revokeObjectURL(url);reject(Error('Unable to decode image'));};im.src=url;
     });
   }
+  function rotatedCanvas(canvas,angle) {
+    const c=document.createElement('canvas'),swap=Math.abs(angle)%180===90;
+    c.width=swap?canvas.height:canvas.width;c.height=swap?canvas.width:canvas.height;
+    const ctx=c.getContext('2d');ctx.translate(c.width/2,c.height/2);ctx.rotate(angle*Math.PI/180);
+    ctx.drawImage(canvas,-canvas.width/2,-canvas.height/2);return c;
+  }
   function previewImage(canvas) {
     const c=document.createElement('canvas'),scale=Math.min(1,1400/Math.max(canvas.width,canvas.height));
     c.width=Math.round(canvas.width*scale);c.height=Math.round(canvas.height*scale);
@@ -229,9 +237,17 @@
       return pages;
     }
     const c=await imageCanvas(file);
-    let lines=[],error='';
-    try{lines=await recognize(c);}catch(e){error=e.message;}
-    return [{label:file.name,rows:tableRows(lines,{...options,positioned:true}),image:previewImage(c),error}];
+    let best=[],bestCanvas=c,error='';
+    const angles=options.rotatePaper?(c.height>c.width?[90,-90,0,180]:[0,180,90,-90]):[0];
+    for(const angle of angles){
+      const candidate=angle?rotatedCanvas(c,angle):c;
+      try{
+        const rows=tableRows(await recognize(candidate),{...options,positioned:true});
+        if(rows.length>best.length){best=rows;bestCanvas=candidate;}
+        if(rows.length&&(!options.rotatePaper||rows.filter(r=>date(r.date||r.inDate)&& (r.emp||r.name)&& (time(r.inTime)||time(r.outTime))).length>=Math.max(1,Math.ceil(rows.length*0.6))))break;
+      }catch(e){error=e.message;break;}
+    }
+    return [{label:file.name,rows:best,image:previewImage(bestCanvas),error:best.length?'':error}];
   }
 
   let staffPromise;
@@ -310,7 +326,7 @@
       host.insertAdjacentHTML('afterbegin',lists.join(''));
       const sections=pages.map((p,i)=>{
         const section=document.createElement('section');section.dataset.page=String(i);
-        section.innerHTML='<h3>'+esc(p.label)+'</h3>'+(p.image?'<details><summary>'+esc(L('檢視原始表單','View original form','មើលទម្រង់ដើម'))+'</summary><img src="'+esc(p.image)+'" alt="" style="max-width:100%"></details>':'')+
+        section.innerHTML='<h3 style="overflow-wrap:anywhere;font-size:14px">'+esc(p.label)+'</h3>'+(p.image?'<details><summary>'+esc(L('檢視原始表單','View original form','មើលទម្រង់ដើម'))+'</summary><img src="'+esc(p.image)+'" alt="" style="max-width:100%"></details>':'')+
           (p.rows.length?'':'<p>'+esc(L('這頁沒有自動帶出資料。可展開原表逐列補登。','No rows were recognized on this page. Open the original form to enter them.','មិនបានស្គាល់ជួរទិន្នន័យ។ អាចបើកទម្រង់ដើមដើម្បីបញ្ចូល។'))+(p.error?' '+esc(p.error):'')+'</p>')+
           '<div data-rows></div><button type="button" data-add>'+esc(L('＋ 加一列','＋ Add row','＋ បន្ថែមជួរ'))+'</button>';
         host.append(section);
