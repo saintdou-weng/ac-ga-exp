@@ -91,6 +91,7 @@
         if(fill){fill.textContent=T('📋 帶入全部 PO 待收量（可修改）','📋 Fill all outstanding PO quantities (editable)');fill.classList.add('po-receive-fill');}
         const instant=toolbar.querySelector('[onclick="receiveAllPoNow()"]');if(instant)instant.remove();
         const save=toolbar.querySelector('[onclick="savePoReceiveBatch()"]');if(save)save.textContent=T('💾 核對並儲存勾選收貨','💾 Review & save selected receipts');
+        if(!toolbar.querySelector('[data-delivery-scan]')){const b=document.createElement('button');b.className='nav-btn';b.type='button';b.dataset.deliveryScan='1';b.textContent=T('🧾 送貨單辨識','🧾 Scan delivery note','🧾 ស្កេនប័ណ្ណដឹកជញ្ជូន');b.onclick=scanDeliveryNote;(fill||toolbar.firstChild)?toolbar.insertBefore(b,(fill&&fill.nextSibling)||null):toolbar.append(b);}
         const box=document.createElement('div');box.id='po-receive-preview';toolbar.after(box);
         const context=document.createElement('div');context.className='recv-po-toolbar';context.id='po-month-context';
         context.innerHTML='<label>'+T('採購月份','PO month','ខែ PO')+' <input id="po-month-filter" type="month" value="'+poMonth()+'"></label><span id="po-source-state" role="status"></span>';
@@ -112,6 +113,63 @@
       preview();return out;
     }finally{rendering=false;}
   };
+  /* Delivery note scan (A23): reads a delivery note photo/PDF/Excel with the shared scanner, fills
+     matching PO lines' quantity and date for review. Nothing is saved until the normal save is confirmed. */
+  function logScan(){
+    if(window.VRTLogScan)return Promise.resolve(window.VRTLogScan);
+    return new Promise((resolve,reject)=>{const el=document.createElement('script');el.src='shared/vrt-log-scan.js?v=20261212.a56';el.onload=()=>resolve(window.VRTLogScan);el.onerror=()=>reject(Error('Scanner did not load'));document.head.append(el);});
+  }
+  const dnNorm=v=>String(v??'').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
+  function matchLine(row){
+    const code=dnNorm(row.code),name=dnNorm(row.name),hits=[];
+    (_recvPoFlat||[]).forEach((x,i)=>{
+      const n=dnNorm(x.item.name),c=dnNorm(x.item.code||x.item.itemCode||'');
+      if(c&&code&&c===code)hits.push({i,score:3});
+      else if(n&&name&&n===name)hits.push({i,score:2});
+      else if(n&&name&&name.length>=4&&(n.includes(name)||name.includes(n)))hits.push({i,score:1});
+    });
+    const best=Math.max(0,...hits.map(h=>h.score)),top=hits.filter(h=>h.score===best);
+    return top.length===1?top[0].i:-1;
+  }
+  async function scanDeliveryNote(){
+    const input=document.createElement('input');input.type='file';input.accept='image/*,.pdf,.xls,.xlsx,.csv';
+    input.onchange=async()=>{
+      const file=input.files&&input.files[0];if(!file)return;
+      toast(T('送貨單辨識中…','Reading delivery note…','កំពុងអានប័ណ្ណដឹកជញ្ជូន…'),'info');
+      try{
+        const S=await logScan();
+        const pages=await S.read(file,{smartModule:'ga-receiving',title:'Supplier delivery note',dateOptional:true,identities:['name','code'],
+          smartHint:'Supplier delivery note or invoice for goods received. One row per item line: item name, item code if printed, delivered quantity, unit, and the delivery date printed on the note (same for every row).',
+          fields:[{key:'name',label:'Item',type:'text',alias:['Item','Description','Particulars','Product','品名','品項','名稱','ទំនិញ']},
+            {key:'code',label:'Item code',type:'text',alias:['Code','Item Code','Item No','料號','編號','品號']},
+            {key:'qty',label:'Qty',type:'number',alias:['Qty','Quantity','QTY','數量','ចំនួន']},
+            {key:'unit',label:'Unit',type:'text',alias:['Unit','UOM','單位','ឯកតា']},
+            {key:'date',label:'Date',type:'date',alias:S.common.date}]});
+        const rows=pages.flatMap(p=>p.rows.map(r=>({...r,_uncertain:r._uncertain||[],smart:!!p.smart})));
+        const done=[],missed=[];
+        for(const r of rows){
+          const q=Number(String(r.qty??'').replace(/,/g,''));
+          const i=matchLine(r);
+          if(i<0||!(q>0)){missed.push(r);continue;}
+          const qty=$('po-qty-'+i),check=$('po-check-'+i),date=$('po-date-'+i);if(!qty)continue;
+          qty.value=String(q);check.checked=true;
+          const d=S.date(r.date);if(d&&date)date.value=d;
+          if(r._uncertain.length)qty.classList.add('po-receive-invalid');
+          done.push({r,x:_recvPoFlat[i],q,unsure:r._uncertain.length>0});
+        }
+        preview();
+        const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+        const dlg=document.createElement('dialog');dlg.style.cssText='max-width:min(92vw,640px);border-radius:12px';
+        dlg.innerHTML='<h3>🧾 '+esc(T('送貨單辨識結果','Delivery note result','លទ្ធផលប័ណ្ណដឹកជញ្ជូន'))+'</h3><p>'+esc(T('已把對上的數量和日期填進 PO 表格，尚未儲存。請逐列核對，再按「核對並儲存勾選收貨」。','Matched quantities and dates are filled into the PO table, not saved yet. Check each line, then use Review & save.','បានបំពេញក្នុងតារាង PO ហើយ មិនទាន់រក្សាទុក។'))+(rows.some(r=>r.smart)?'':' '+esc(T('（目前用瀏覽器 OCR，準確度較低）','(browser OCR, lower accuracy)','')))+'</p>'+
+          '<p><b>'+esc(T('已對上','Matched','ផ្គូផ្គង'))+' '+done.length+'</b></p><ul>'+done.map(d=>'<li>'+(d.unsure?'⚠️ ':'')+esc(d.x.item.name)+' · '+esc(d.q)+' '+esc(d.r.unit||d.x.item.unit||'')+(d.q>Number(d.x.item.remainingQty)?' · '+esc(T('超過待收量','over outstanding','លើស')):'')+'</li>').join('')+'</ul>'+
+          (missed.length?'<p><b>'+esc(T('沒對上，請手動處理','Not matched, enter manually','មិនផ្គូផ្គង'))+' '+missed.length+'</b></p><ul>'+missed.map(r=>'<li>'+esc([r.code,r.name,r.qty,r.unit].filter(Boolean).join(' · ')||'—')+'</li>').join('')+'</ul>':'')+
+          '<button type="button" data-close>OK</button>';
+        document.body.append(dlg);dlg.showModal();dlg.querySelector('[data-close]').onclick=()=>dlg.close();dlg.addEventListener('close',()=>dlg.remove(),{once:true});
+      }catch(e){toast(T('送貨單辨識失敗，未寫入任何資料：','Delivery note scan failed; nothing written: ','បរាជ័យ: ')+e.message,'error');}
+    };
+    input.click();
+  }
+  window.scanPoDeliveryNote=scanDeliveryNote;
   window.applyPoReceiveDefaults=function(){
     const hasInput=(_recvPoFlat||[]).some((x,i)=>num(($('po-qty-'+i)||{}).value)>0);
     if(hasInput&&!confirm(T('以全部待收量取代目前輸入？帶入後仍可修改，尚不會儲存。','Replace current inputs with all outstanding quantities? You can edit afterward; nothing is saved yet.')))return;
