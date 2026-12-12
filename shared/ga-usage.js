@@ -57,7 +57,7 @@ function loadScript(src,test){return new Promise(function(res,rej){if(test())ret
 var syncLoad=null;function needSync(){if(g.GASmartSync)return Promise.resolve();return syncLoad||(syncLoad=loadScript(BASE+'ga-smart-sync.js?v=3.9.31',function(){return !!g.GASmartSync}))}
 var xlLoad=null;function needXL(){if(g.XLSX)return Promise.resolve();return xlLoad||(xlLoad=loadScript(BASE+'xlsx.full.min.js',function(){return !!g.XLSX}))}
 var scanLoad=null;
-function needScan(){return g.VRTLogScan?Promise.resolve(g.VRTLogScan):(scanLoad||(scanLoad=loadScript(BASE+'vrt-log-scan.js?v=20261208.2',function(){return !!g.VRTLogScan}).then(function(){return g.VRTLogScan}).catch(function(e){scanLoad=null;throw e})))}
+function needScan(){return g.VRTLogScan?Promise.resolve(g.VRTLogScan):(scanLoad||(scanLoad=loadScript(BASE+'vrt-log-scan.js?v=20261212.a56',function(){return !!g.VRTLogScan}).then(function(){return g.VRTLogScan}).catch(function(e){scanLoad=null;throw e})))}
 
 
 /* ───────── 資料倉（本機＋雲端同步；跟工務設備登記簿同一套做法） ───────── */
