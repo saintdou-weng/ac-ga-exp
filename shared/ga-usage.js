@@ -576,7 +576,7 @@ function mount(el,opt){opt=opt||{};
       }
       return r;
     }
-    return scan.open({
+    return scan.open({smartModule:'ga-usage',smartHint:'Equipment use log (generator, vehicle or machine). Start and stop times and meter readings are separate fields; copy readings exactly.',
       L:t,title:kindName(kind),fields:keys,identities:['unit'],detailKeys:['start','end','m0','m1','hours','operator','emp','purpose','trips'],carry:['date','unit','emp','operator','dept'],dateOptional:true,includeSheet:name=>{
         if(/mainten|維修|保養/i.test(name))return false;
         return kind==='fk'?!/發電機|generator/i.test(name):!/叉車|forklift/i.test(name);
