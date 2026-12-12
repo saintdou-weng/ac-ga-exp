@@ -17,7 +17,7 @@
     '.vrt-mf-pop{position:absolute;z-index:60;left:0;top:calc(100% + 4px);width:max(100%,240px);max-width:min(92vw,360px);background:#fff;color:#0f172a;border:1px solid #cbd5e1;border-radius:10px;box-shadow:0 10px 30px rgba(15,23,42,.18);padding:8px;box-sizing:border-box}' +
     '.vrt-mf-pop input[type=search]{width:100%;box-sizing:border-box;border:1px solid #cbd5e1;border-radius:7px;padding:7px 8px;font:inherit;margin-bottom:6px}' +
     '.vrt-mf-act{display:flex;gap:6px;justify-content:space-between;align-items:center;margin-bottom:6px}.vrt-mf-act button{border:1px solid #cbd5e1;background:#f8fafc;border-radius:7px;padding:5px 9px;font:inherit;cursor:pointer;min-height:30px}' +
-    '.vrt-mf-act span{color:#475569}.vrt-mf-list{max-height:min(46vh,280px);overflow:auto;display:grid;gap:2px}' +
+    '.vrt-mf-act [data-done]{background:#0f766e;color:#fff;border-color:#0f766e}.vrt-mf-act span{color:#475569}.vrt-mf-list{max-height:min(46vh,280px);overflow:auto;display:grid;gap:2px}' +
     '.vrt-mf-list label{display:flex;gap:8px;align-items:center;padding:6px 4px;border-radius:6px;cursor:pointer;min-height:30px}.vrt-mf-list label:hover{background:#f1f5f9}' +
     '.vrt-mf-list input{width:16px;height:16px;flex:none}.vrt-mf-empty{color:#64748b;padding:8px 4px}' +
     '.vrt-mf-pop[popover]{position:fixed!important;inset:auto;margin:0!important;max-width:calc(100vw - 16px)!important;box-sizing:border-box;overflow:auto;overscroll-behavior:contain;z-index:2147483000!important}.vrt-mf-pop[popover]:popover-open{display:block}.vrt-mf-pop .vrt-mf-list{min-height:0;overscroll-behavior:contain}.vrt-mf-pop .vrt-mf-act{flex-wrap:wrap}.vrt-mf-pop .vrt-mf-list label{overflow-wrap:anywhere}.vrt-mf-pop input[type=search]{min-width:0!important}' +
@@ -34,7 +34,7 @@
     const allOpt = Array.from(sel.options).find(o => o.value === '');
     const label = opts.label || sel.getAttribute('data-label') || (allOpt && allOpt.textContent.trim()) || sel.getAttribute('aria-label') || T('全部', 'All');
     const box = d.createElement('details'); box.className = 'vrt-mf';
-    box.innerHTML = '<summary></summary><div class="vrt-mf-pop"><input type="search" autocomplete="off"><div class="vrt-mf-act"><button type="button" data-all></button><span data-n></span><button type="button" data-clear></button></div><div class="vrt-mf-list" role="group"></div></div>';
+    box.innerHTML = '<summary></summary><div class="vrt-mf-pop"><input type="search" autocomplete="off"><div class="vrt-mf-act"><button type="button" data-all></button><span data-n></span><button type="button" data-clear></button><button type="button" data-done></button></div><div class="vrt-mf-list" role="group"></div></div>';
     sel.classList.add('vrt-mf-src'); sel.tabIndex = -1; sel.setAttribute('aria-hidden', 'true');
     sel.after(box);
     const sum = box.querySelector('summary'), q = box.querySelector('input'), list = box.querySelector('.vrt-mf-list'), n = box.querySelector('[data-n]');
@@ -57,11 +57,12 @@
       else {pop.style.setProperty('left',(left-r.left)+'px','important');pop.style.setProperty('top','calc(100% + 4px)','important');pop.style.setProperty('bottom','auto','important');pop.style.setProperty('right','auto','important');}
       pop.style.setProperty('width',width+'px','important');
       pop.style.setProperty('max-height',Math.max(0,space)+'px','important');
-      list.style.maxHeight=Math.max(0,Math.min(280,space-100))+'px';
+      list.style.maxHeight=Math.max(0,Math.min(280,space-130))+'px';
     }
     box._vrtMfPosition=position;
     box.querySelector('[data-all]').textContent = T('全選顯示', 'Select shown', 'ជ្រើសទាំងអស់');
     box.querySelector('[data-clear]').textContent = T('清除', 'Clear', 'សម្អាត');
+    const done=box.querySelector('[data-done]');done.textContent=T('完成','Done','រួចរាល់');done.onclick=()=>{last=null;box.open=false;if(topLayer&&pop.matches(':popover-open'))pop.hidePopover();};
     q.placeholder = T('搜尋…', 'Search…', 'ស្វែងរក…');
     const real = () => Array.from(sel.options).filter(o => o.value !== '' && !o.disabled);
     function head() {
