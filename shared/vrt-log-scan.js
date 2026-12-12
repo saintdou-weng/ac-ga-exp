@@ -475,7 +475,10 @@
     tout:['Time Out','Check Out','Out Time','Departure','離開時間','出廠時間','離廠時間','出倉時間','下班時間','ម៉ោងចេញ']
   };
   const api={date,time,period,token,hash,plan,tableRows,wordLines,accessFallback,common,open,staff,staffId,
-    read,smart:{available:smartAvailable,fields:smartFields,rows:smartRows,url:smartUrl}};
+    read,smart:{available:smartAvailable,fields:smartFields,rows:smartRows,url:smartUrl,
+      /* readCanvas: one page image in, the module's own rows out (each row may carry _uncertain).
+         Used by pages that keep their own review screen, such as PROD BOM, orders and receiving. */
+      readCanvas:async(canvas,options)=>{const h=await smartAvailable();if(!h)throw Error('smart_not_ready');return smartRead(canvas,options,h);}}};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
   else g.VRTLogScan=api;
 })(typeof window==='undefined'?globalThis:window);
