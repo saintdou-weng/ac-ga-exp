@@ -3,7 +3,7 @@
  *
  * Deploy as its own Apps Script web app (Execute as: owner; Access: anyone).
  * Script Properties (set by the owner, never in GitHub, front end or chat):
- *   GEMINI_API_KEY          required for live mode
+ *   GEMINI_API_KEY          required for live mode (the name Gemini_API_Key is also accepted)
  *   GEMINI_MODEL            optional, default gemini-3.8-flash (checked against the models list)
  *   SMART_SCAN_MODE         live | mock | off   (default: live when a key exists, otherwise off)
  *   SMART_SCAN_DAILY_LIMIT  optional, default 300 scans per day for the whole platform
@@ -40,10 +40,13 @@ function ssJson_(obj) {
 
 function ssProps_() { return PropertiesService.getScriptProperties(); }
 
+// The API key is read from Script Properties only, under either spelling; it is never logged or returned.
+function ssKey_() { var p = ssProps_(); return p.getProperty('GEMINI_API_KEY') || p.getProperty('Gemini_API_Key') || ''; }
+
 function ssMode_() {
   var p = ssProps_(), mode = String(p.getProperty('SMART_SCAN_MODE') || '').toLowerCase();
   if (mode === 'off' || mode === 'mock') return mode;
-  return p.getProperty('GEMINI_API_KEY') ? 'live' : 'off';
+  return ssKey_() ? 'live' : 'off';
 }
 
 function ssModel_() { return String(ssProps_().getProperty('GEMINI_MODEL') || SS_DEFAULT_MODEL).replace(/[^a-z0-9.\-]/gi, ''); }
@@ -54,7 +57,7 @@ function ssHealth_() {
   if (mode !== 'live') return out;
   try {
     var res = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + ssModel_(), {
-      method:'get', muteHttpExceptions:true, headers:{'x-goog-api-key': ssProps_().getProperty('GEMINI_API_KEY')}
+      method:'get', muteHttpExceptions:true, headers:{'x-goog-api-key': ssKey_()}
     });
     var code = res.getResponseCode();
     if (code === 200) {
@@ -178,7 +181,7 @@ function ssExtract_(body) {
     try {
       res = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + ssModel_() + ':generateContent', {
         method:'post', contentType:'application/json', muteHttpExceptions:true,
-        headers:{'x-goog-api-key': ssProps_().getProperty('GEMINI_API_KEY')}, payload:JSON.stringify(payload)
+        headers:{'x-goog-api-key': ssKey_()}, payload:JSON.stringify(payload)
       });
       code = res.getResponseCode();
     } catch (err) { code = 0; }
