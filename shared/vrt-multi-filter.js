@@ -24,6 +24,7 @@
     '.vrt-mf-src{position:absolute!important;width:1px!important;height:1px!important;opacity:0!important;pointer-events:none!important;overflow:hidden!important}';
   function style() { if (d.getElementById('vrt-mf-css')) return; const s = d.createElement('style'); s.id = 'vrt-mf-css'; s.textContent = css; d.head.append(s); }
 
+  let last = null;
   function enhance(sel, opts) {
     if (!sel || sel.dataset.vrtMf || !sel.multiple) return null;
     opts = opts || {};
@@ -61,7 +62,8 @@
         : '<div class="vrt-mf-empty">' + esc(items.length ? T('沒有符合的選項', 'No match', 'គ្មាន') : T('沒有資料', 'No data', 'គ្មានទិន្នន័យ')) + '</div>';
       head();
     }
-    function fire() { head(); sel.dispatchEvent(new Event('change', {bubbles: true})); }
+    // Pages that redraw their whole filter bar on change: a select with data-vrt-key reopens where it was.
+    function fire() { head(); if (sel.dataset.vrtKey) last = {key: sel.dataset.vrtKey, term: q.value, top: list.scrollTop, at: Date.now()}; sel.dispatchEvent(new Event('change', {bubbles: true})); }
     list.addEventListener('change', e => {
       const o = real().find(x => x.value === e.target.value); if (!o) return;
       o.selected = e.target.checked; fire();
@@ -79,6 +81,9 @@
     sel.addEventListener('change', () => head());
     sel._vrtMfRepaint = paint;
     paint();
+    if (sel.dataset.vrtKey && last && last.key === sel.dataset.vrtKey && Date.now() - last.at < 2000) {
+      const keep = last; last = null; q.value = keep.term; box.open = true; paint(); list.scrollTop = keep.top;
+    }
     return {box, refresh: paint, values: () => real().filter(o => o.selected).map(o => o.value)};
   }
   d.addEventListener('click', e => { d.querySelectorAll('details.vrt-mf[open]').forEach(b => { if (!b.contains(e.target)) b.open = false; }); });
