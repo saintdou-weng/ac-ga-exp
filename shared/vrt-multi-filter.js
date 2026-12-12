@@ -40,7 +40,7 @@
     box.querySelector('[data-clear]').textContent = T('清除', 'Clear', 'សម្អាត');
     q.placeholder = T('搜尋…', 'Search…', 'ស្វែងរក…');
     const real = () => Array.from(sel.options).filter(o => o.value !== '' && !o.disabled);
-    function paint() {
+    function head() {
       const items = real(), chosen = items.filter(o => o.selected);
       // A selected "All" option means no limit; keep it unselected so pages read [] for "all".
       if (allOpt && allOpt.selected) allOpt.selected = false;
@@ -49,12 +49,19 @@
       box.classList.toggle('on', chosen.length > 0);
       sum.title = chosen.map(o => o.textContent.trim()).join(', ');
       n.textContent = chosen.length ? T('已選 ' + chosen.length, chosen.length + ' selected', 'បានជ្រើស ' + chosen.length) : T('不限', 'Any', 'ទាំងអស់');
+      // Keep the open list where it is (no rebuild, no scroll jump): only sync the ticks.
+      const on = new Set(chosen.map(o => o.value));
+      list.querySelectorAll('input[type=checkbox]').forEach(c => { c.checked = on.has(c.value); });
+    }
+    function paint() {
+      const items = real();
       const term = q.value.trim().toLowerCase();
       const shown = items.filter(o => !term || o.textContent.toLowerCase().includes(term) || o.value.toLowerCase().includes(term));
-      list.innerHTML = shown.length ? shown.map(o => '<label><input type="checkbox" value="' + esc(o.value) + '"' + (o.selected ? ' checked' : '') + '><span>' + esc(o.textContent.trim()) + '</span></label>').join('')
+      list.innerHTML = shown.length ? shown.map(o => '<label><input type="checkbox" value="' + esc(o.value) + '"><span>' + esc(o.textContent.trim()) + '</span></label>').join('')
         : '<div class="vrt-mf-empty">' + esc(items.length ? T('沒有符合的選項', 'No match', 'គ្មាន') : T('沒有資料', 'No data', 'គ្មានទិន្នន័យ')) + '</div>';
+      head();
     }
-    function fire() { paint(); sel.dispatchEvent(new Event('change', {bubbles: true})); }
+    function fire() { head(); sel.dispatchEvent(new Event('change', {bubbles: true})); }
     list.addEventListener('change', e => {
       const o = real().find(x => x.value === e.target.value); if (!o) return;
       o.selected = e.target.checked; fire();
@@ -68,8 +75,8 @@
     q.addEventListener('input', paint);
     box.addEventListener('toggle', () => { if (box.open) { paint(); if (g.matchMedia && !g.matchMedia('(pointer:coarse)').matches) q.focus(); } });
     // The page may rebuild options or set selections in code; repaint without firing change.
-    new MutationObserver(() => paint()).observe(sel, {childList: true, subtree: true, attributes: true, attributeFilter: ['selected']});
-    sel.addEventListener('change', () => paint());
+    new MutationObserver(ms => { if (ms.some(m => m.type === 'childList')) paint(); else head(); }).observe(sel, {childList: true, subtree: true, attributes: true, attributeFilter: ['selected']});
+    sel.addEventListener('change', () => head());
     sel._vrtMfRepaint = paint;
     paint();
     return {box, refresh: paint, values: () => real().filter(o => o.selected).map(o => o.value)};
