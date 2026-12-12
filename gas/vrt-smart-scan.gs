@@ -128,7 +128,7 @@ function ssPrompt_(req) {
     '- If a value is blank, crossed out, illegible or partly hidden, return an empty string and list the key under "uncertain".',
     '- date: YYYY-MM-DD only when day, month and year are all readable; the forms use day/month/year order. time: HH:MM in 24-hour.',
     '- number: digits only, use "." for decimals, no units. For dial or needle gauges, return the value only when the needle position is clear; otherwise leave it empty and mark uncertain.',
-    '- Signatures: return "signed" when a signature is present, otherwise empty. Never invent names, staff IDs or results.',
+    '- For a field whose label asks for a signature only: return "signed" when one is present, otherwise empty. For name or ID fields copy the written name or ID; if only an unreadable signature is there, leave it empty and mark uncertain. Never invent names, staff IDs or results.',
     '- option: return the option code only.',
     '- List under "uncertain" every key whose value you are not sure about.',
     'Reply as JSON: {"rows":[{"values":{key:value},"uncertain":[key]}],"rotation":0|90|180|270,"note":"short note about the form quality"}'
