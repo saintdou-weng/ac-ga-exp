@@ -1,0 +1,102 @@
+/* VRT shared multi-select filter (D58).
+   Turns a native <select multiple> into the PSJHR-style collapsible picker: search, select shown,
+   clear, selected count, phone-friendly. The native select stays the source of truth: pages keep
+   reading selectedOptions and listening for 'change', so their filter logic does not change.
+   Empty selection = no limit. Options rebuilt by the page keep the choices that still exist. */
+(function (g) {
+  'use strict';
+  const d = g.document;
+  if (!d || g.VRTMulti) return;
+  const lang = () => { try { return (d.documentElement.lang || '').toLowerCase().startsWith('km') ? 'km' : (localStorage.getItem('lang') || localStorage.getItem('vrt_lang') || '').startsWith('en') ? 'en' : 'zh'; } catch (e) { return 'zh'; } };
+  const T = (zh, en, km) => ({zh, en, km: km || en})[lang()];
+  const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const css = '.vrt-mf{position:relative;display:inline-block;min-width:120px;max-width:100%;font:inherit;font-size:12px;vertical-align:middle}' +
+    '.vrt-mf>summary{list-style:none;cursor:pointer;border:1px solid #cbd5e1;border-radius:8px;padding:6px 26px 6px 9px;background:#fff;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:32px;box-sizing:border-box;position:relative}' +
+    '.vrt-mf>summary::-webkit-details-marker{display:none}.vrt-mf>summary:after{content:"▾";position:absolute;right:9px;top:50%;transform:translateY(-50%);color:#64748b}' +
+    '.vrt-mf[open]>summary{border-color:#0f766e;box-shadow:0 0 0 2px rgba(15,118,110,.15)}.vrt-mf.on>summary{background:#ecfdf5;border-color:#0f766e;color:#065f46;font-weight:600}' +
+    '.vrt-mf-pop{position:absolute;z-index:60;left:0;top:calc(100% + 4px);width:max(100%,240px);max-width:min(92vw,360px);background:#fff;color:#0f172a;border:1px solid #cbd5e1;border-radius:10px;box-shadow:0 10px 30px rgba(15,23,42,.18);padding:8px;box-sizing:border-box}' +
+    '.vrt-mf-pop input[type=search]{width:100%;box-sizing:border-box;border:1px solid #cbd5e1;border-radius:7px;padding:7px 8px;font:inherit;margin-bottom:6px}' +
+    '.vrt-mf-act{display:flex;gap:6px;justify-content:space-between;align-items:center;margin-bottom:6px}.vrt-mf-act button{border:1px solid #cbd5e1;background:#f8fafc;border-radius:7px;padding:5px 9px;font:inherit;cursor:pointer;min-height:30px}' +
+    '.vrt-mf-act span{color:#475569}.vrt-mf-list{max-height:min(46vh,280px);overflow:auto;display:grid;gap:2px}' +
+    '.vrt-mf-list label{display:flex;gap:8px;align-items:center;padding:6px 4px;border-radius:6px;cursor:pointer;min-height:30px}.vrt-mf-list label:hover{background:#f1f5f9}' +
+    '.vrt-mf-list input{width:16px;height:16px;flex:none}.vrt-mf-empty{color:#64748b;padding:8px 4px}' +
+    '@media (max-width:640px){.vrt-mf-pop{position:fixed;left:4vw;right:4vw;top:auto;bottom:8px;width:auto;max-width:none}}' +
+    '.vrt-mf-src{position:absolute!important;width:1px!important;height:1px!important;opacity:0!important;pointer-events:none!important;overflow:hidden!important}';
+  function style() { if (d.getElementById('vrt-mf-css')) return; const s = d.createElement('style'); s.id = 'vrt-mf-css'; s.textContent = css; d.head.append(s); }
+
+  function enhance(sel, opts) {
+    if (!sel || sel.dataset.vrtMf || !sel.multiple) return null;
+    opts = opts || {};
+    style();
+    sel.dataset.vrtMf = '1';
+    const allOpt = Array.from(sel.options).find(o => o.value === '');
+    const label = opts.label || sel.getAttribute('data-label') || (allOpt && allOpt.textContent.trim()) || sel.getAttribute('aria-label') || T('全部', 'All');
+    const box = d.createElement('details'); box.className = 'vrt-mf';
+    box.innerHTML = '<summary></summary><div class="vrt-mf-pop"><input type="search" autocomplete="off"><div class="vrt-mf-act"><button type="button" data-all></button><span data-n></span><button type="button" data-clear></button></div><div class="vrt-mf-list" role="group"></div></div>';
+    sel.classList.add('vrt-mf-src'); sel.tabIndex = -1; sel.setAttribute('aria-hidden', 'true');
+    sel.after(box);
+    const sum = box.querySelector('summary'), q = box.querySelector('input'), list = box.querySelector('.vrt-mf-list'), n = box.querySelector('[data-n]');
+    box.querySelector('[data-all]').textContent = T('全選顯示', 'Select shown', 'ជ្រើសទាំងអស់');
+    box.querySelector('[data-clear]').textContent = T('清除', 'Clear', 'សម្អាត');
+    q.placeholder = T('搜尋…', 'Search…', 'ស្វែងរក…');
+    const real = () => Array.from(sel.options).filter(o => o.value !== '' && !o.disabled);
+    function paint() {
+      const items = real(), chosen = items.filter(o => o.selected);
+      // A selected "All" option means no limit; keep it unselected so pages read [] for "all".
+      if (allOpt && allOpt.selected) allOpt.selected = false;
+      const name = opts.name || label.replace(/^\s*(全部|All)\s*/i, '') || T('已選', 'Selected');
+      sum.textContent = !chosen.length ? label : chosen.length === 1 ? chosen[0].textContent.trim() : name + ' · ' + chosen.length;
+      box.classList.toggle('on', chosen.length > 0);
+      sum.title = chosen.map(o => o.textContent.trim()).join(', ');
+      n.textContent = chosen.length ? T('已選 ' + chosen.length, chosen.length + ' selected', 'បានជ្រើស ' + chosen.length) : T('不限', 'Any', 'ទាំងអស់');
+      const term = q.value.trim().toLowerCase();
+      const shown = items.filter(o => !term || o.textContent.toLowerCase().includes(term) || o.value.toLowerCase().includes(term));
+      list.innerHTML = shown.length ? shown.map(o => '<label><input type="checkbox" value="' + esc(o.value) + '"' + (o.selected ? ' checked' : '') + '><span>' + esc(o.textContent.trim()) + '</span></label>').join('')
+        : '<div class="vrt-mf-empty">' + esc(items.length ? T('沒有符合的選項', 'No match', 'គ្មាន') : T('沒有資料', 'No data', 'គ្មានទិន្នន័យ')) + '</div>';
+    }
+    function fire() { paint(); sel.dispatchEvent(new Event('change', {bubbles: true})); }
+    list.addEventListener('change', e => {
+      const o = real().find(x => x.value === e.target.value); if (!o) return;
+      o.selected = e.target.checked; fire();
+    });
+    box.querySelector('[data-all]').onclick = () => {
+      const term = q.value.trim().toLowerCase();
+      real().forEach(o => { if (!term || o.textContent.toLowerCase().includes(term) || o.value.toLowerCase().includes(term)) o.selected = true; });
+      fire();
+    };
+    box.querySelector('[data-clear]').onclick = () => { real().forEach(o => { o.selected = false; }); q.value = ''; fire(); };
+    q.addEventListener('input', paint);
+    box.addEventListener('toggle', () => { if (box.open) { paint(); if (g.matchMedia && !g.matchMedia('(pointer:coarse)').matches) q.focus(); } });
+    // The page may rebuild options or set selections in code; repaint without firing change.
+    new MutationObserver(() => paint()).observe(sel, {childList: true, subtree: true, attributes: true, attributeFilter: ['selected']});
+    sel.addEventListener('change', () => paint());
+    sel._vrtMfRepaint = paint;
+    paint();
+    return {box, refresh: paint, values: () => real().filter(o => o.selected).map(o => o.value)};
+  }
+  d.addEventListener('click', e => { d.querySelectorAll('details.vrt-mf[open]').forEach(b => { if (!b.contains(e.target)) b.open = false; }); });
+  d.addEventListener('keydown', e => { if (e.key === 'Escape') d.querySelectorAll('details.vrt-mf[open]').forEach(b => { b.open = false; }); });
+
+  /* Enhance matching selects now and whenever the page adds new ones. */
+  function auto(selector) {
+    selector = selector || 'select[multiple][data-vrt-multi]';
+    const run = root => (root.querySelectorAll ? root.querySelectorAll(selector) : []).forEach(s => enhance(s));
+    const go = () => {
+      run(d);
+      new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(nd => { if (nd.nodeType === 1) { if (nd.matches && nd.matches(selector)) enhance(nd); run(nd); } })))
+        .observe(d.body, {childList: true, subtree: true});
+    };
+    if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', go, {once: true}); else go();
+  }
+  /* Reads the chosen values of a select (multi or single) as an array; [] means all. */
+  function values(sel) { if (typeof sel === 'string') sel = d.getElementById(sel); return sel ? Array.from(sel.selectedOptions || []).map(o => o.value).filter(v => v !== '') : []; }
+  /* Keeps choices that still exist after the page refills a select's options. */
+  function refill(sel, options, keepFirst) {
+    if (typeof sel === 'string') sel = d.getElementById(sel); if (!sel) return;
+    const cur = new Set(values(sel)), head = keepFirst && sel.options[0] ? sel.options[0].cloneNode(true) : null;
+    sel.innerHTML = ''; if (head) { head.selected = false; sel.append(head); }
+    options.forEach(o => { const [v, t] = Array.isArray(o) ? o : [o, o]; const el = new Option(t, v); el.selected = cur.has(String(v)); sel.append(el); });
+    if (sel._vrtMfRepaint) sel._vrtMfRepaint();
+  }
+  g.VRTMulti = {enhance, auto, values, refill};
+})(typeof window !== 'undefined' ? window : globalThis);
