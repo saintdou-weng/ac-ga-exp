@@ -44,7 +44,7 @@
       const items = real(), chosen = items.filter(o => o.selected);
       // A selected "All" option means no limit; keep it unselected so pages read [] for "all".
       if (allOpt && allOpt.selected) allOpt.selected = false;
-      const name = opts.name || label.replace(/^\s*(全部|All)\s*/i, '') || T('已選', 'Selected');
+      const name = opts.name || label.replace(/全部|\bAll\b/gi, '').replace(/\s+/g, ' ').trim() || T('已選', 'Selected');
       sum.textContent = !chosen.length ? label : chosen.length === 1 ? chosen[0].textContent.trim() : name + ' · ' + chosen.length;
       box.classList.toggle('on', chosen.length > 0);
       sum.title = chosen.map(o => o.textContent.trim()).join(', ');
