@@ -225,6 +225,58 @@
       value:x.str,x:x.transform[4],right:x.transform[4]+x.width,y:-x.transform[5],h:x.height||10
     })));
   }
+  /* Smart Scan: shared Gemini backend (gas/vrt-smart-scan.gs). Off until SMART_URL is set
+     after the owner deploys it; Tesseract stays the fallback. No key ever reaches the browser. */
+  const SMART_URL='';
+  const smartUrl=()=>{try{return g.VRT_SMART_SCAN_URL||g.localStorage?.getItem('vrt_smart_scan_url')||SMART_URL;}catch(e){return SMART_URL;}};
+  let smartHealth=null;
+  function smartPost(body,ms){
+    const url=smartUrl();
+    if(!/^https:\/\/script\.google(usercontent)?\.com\//.test(url))return Promise.reject(Error('not_configured'));
+    // text/plain keeps the request simple (no CORS preflight) for Apps Script.
+    return within(fetch(url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body),redirect:'follow'})
+      .then(r=>r.json()),ms,'Smart Scan timed out');
+  }
+  function smartAvailable(){
+    if(!smartUrl())return Promise.resolve(null);
+    return smartHealth||(smartHealth=smartPost({action:'health'},12000)
+      .then(h=>h&&h.ok&&h.ready?h:null).catch(()=>{smartHealth=null;return null;}));
+  }
+  function smartImage(canvas){
+    const scale=Math.min(1,2000/Math.max(canvas.width,canvas.height));
+    const c=document.createElement('canvas');c.width=Math.round(canvas.width*scale);c.height=Math.round(canvas.height*scale);
+    c.getContext('2d').drawImage(canvas,0,0,c.width,c.height);
+    return c.toDataURL('image/jpeg',0.82).split(',')[1];
+  }
+  function smartFields(options){
+    return options.fields.map(f=>({key:f.key,label:f.label||f.key,
+      type:f.options?'option':['date','time','number'].includes(f.type)?f.type:'text',
+      options:f.options?f.options.filter(o=>o[0]!=='').map(o=>[o[0],o[1]]):undefined}));
+  }
+  /* Rows keep the module's own field keys, so prepare/normalize/valid run unchanged.
+     _uncertain lists the keys the reader must check; empty means unreadable, never guessed. */
+  function smartRows(reply,options){
+    const keys=new Set(options.fields.map(f=>f.key));
+    return (reply.rows||[]).map(r=>{
+      const row={};
+      for(const k of keys)row[k]=r.values?.[k]??'';
+      const unsure=(r.uncertain||[]).filter(k=>keys.has(k));
+      if(reply.mock)for(const k of keys)if(!unsure.includes(k))unsure.push(k);
+      if(unsure.length)Object.defineProperty(row,'_uncertain',{value:unsure,enumerable:false,writable:true});
+      return row;
+    });
+  }
+  async function smartRead(canvas,options,health){
+    const reply=await smartPost({action:'extract',module:options.smartModule||'generic',title:options.title||'',
+      hint:options.smartHint||'',fields:smartFields(options),mime:'image/jpeg',data:smartImage(canvas)},70000);
+    if(!reply||!reply.ok)throw Error('Smart Scan: '+(reply&&reply.code||'failed'));
+    return {rows:smartRows(reply,options),mock:!!reply.mock,note:reply.note||'',model:reply.model||health.model||''};
+  }
+  function smartLabel(L,res){
+    return res.mock?L('測試模式：沒有呼叫 AI，請逐欄填寫。','Test mode: no AI was called. Fill every field.','របៀបសាកល្បង៖ មិនបានហៅ AI ទេ។'):
+      L('AI 辨識完成，紅框欄位請逐一確認。','AI read the form. Check every field outlined in red.','AI បានអាន។ សូមពិនិត្យវាលដែលមានស៊ុមក្រហម។');
+  }
+
   async function read(file,options,onPage) {
     if(/\.(xlsx?|xlsm|xlsb|csv)$/i.test(file.name)){
       if(options.loadExcel)await options.loadExcel();
@@ -253,15 +305,25 @@
           const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;
           await p.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;
           let error='';
-          if(!rows.length){try{rows=tableRows(await recognize(c),{...options,positioned:true});}catch(e){error=e.message;}}
-          pages.push({label:file.name+' · '+i,rows,image:previewImage(c),error});
+          let smart=null;
+          if(!rows.length&&options.smart!==false){const h=await smartAvailable();if(h){try{smart=await smartRead(c,options,h);rows=smart.rows;}catch(e){error=e.message;}}}
+          if(!rows.length&&!smart){try{rows=tableRows(await recognize(c),{...options,positioned:true});}catch(e){error=e.message;}}
+          pages.push({label:file.name+' · '+i,rows,image:previewImage(c),error,smart});
           p.cleanup();
         }
       }finally{await pdf.destroy();}
       return pages;
     }
     const c=await imageCanvas(file);
-    let best=[],bestCanvas=c,error='';
+    if(options.smart!==false){
+      const h=await smartAvailable();
+      if(h){
+        onPage?.(0,0,'smart');
+        try{const smart=await smartRead(c,options,h);return [{label:file.name,rows:smart.rows,image:previewImage(c),error:'',smart}];}
+        catch(e){options._smartError=e.message;}
+      }
+    }
+    let best=[],bestCanvas=c,error=options._smartError||'';
     const angles=options.rotatePaper?(c.height>c.width?[90,-90,0,180]:[0,180,90,-90]):[0];
     for(const angle of angles){
       const candidate=angle?rotatedCanvas(c,angle):c;
@@ -332,7 +394,7 @@
     const loading=L('正在讀取表單…','Reading form…','កំពុងអានទម្រង់…');
     status.textContent=loading;
     try{
-      const pages=await read(file,options,(i,n)=>{status.textContent=loading+' '+i+'/'+n;});
+      const pages=await read(file,options,(i,n,kind)=>{status.textContent=kind==='smart'?L('AI 辨識中…','AI is reading the form…','AI កំពុងអាន…'):loading+' '+i+'/'+n;});
       if(!dialog.isConnected)return;
       if(!pages.length)throw Error(L('沒有找到可讀的工作表','No readable sheets','រកមិនឃើញសន្លឹកទិន្នន័យ'));
       status.textContent=L('核對每列的日期、時間和識別資料，刪去不需要的列再儲存。','Review the date, time and identifiers on each row. Remove unwanted rows before saving.','ពិនិត្យកាលបរិច្ឆេទ ម៉ោង និងលេខសម្គាល់ក្នុងជួរនីមួយៗ រួចរក្សាទុក។');
@@ -341,7 +403,8 @@
         card.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:6px;padding:8px 0;border-bottom:1px solid #9caab0';
         card.innerHTML=options.fields.filter(f=>!f.hidden).map(f=>{
           const value=row[f.key]??'',list=f.list?.()||[];
-          const attr=' data-field="'+esc(f.key)+'" style="display:block;width:100%;box-sizing:border-box;font:inherit"';
+          const unsure=(row._uncertain||[]).includes(f.key);
+          const attr=' data-field="'+esc(f.key)+'" style="display:block;width:100%;box-sizing:border-box;font:inherit'+(unsure?';outline:2px solid #dc2626;outline-offset:1px':'')+'"'+(unsure?' data-uncertain="1" title="'+esc(L('請確認','Please check','សូមពិនិត្យ'))+'"':'');
           if(f.options)return '<label>'+esc(f.label)+'<select'+attr+'>'+[['','—'],...f.options].map(([v,label])=>'<option value="'+esc(v)+'" '+(v===value?'selected':'')+'>'+esc(label)+'</option>').join('')+'</select></label>';
           const id='vrt-scan-'+f.key;
           return '<label>'+esc(f.label)+'<input type="'+esc(f.type||'text')+'"'+attr+(f.type==='number'?' step="any"':f.type==='time'&&f.preserveSeconds?' step="1"':'')+(list.length?' list="'+esc(id)+'"':'')+' value="'+esc(value)+'"></label>';
@@ -353,13 +416,14 @@
       const sections=pages.map((p,i)=>{
         const section=document.createElement('section');section.dataset.page=String(i);
         section.innerHTML='<h3 style="overflow-wrap:anywhere;font-size:14px">'+esc(p.label)+'</h3>'+(p.image?'<details><summary>'+esc(L('檢視原始表單','View original form','មើលទម្រង់ដើម'))+'</summary><img src="'+esc(p.image)+'" alt="" style="max-width:100%"></details>':'')+
-          (p.rows.length?'':'<p>'+esc(L('這頁沒有自動帶出資料。可展開原表逐列補登。','No rows were recognized on this page. Open the original form to enter them.','មិនបានស្គាល់ជួរទិន្នន័យ។ អាចបើកទម្រង់ដើមដើម្បីបញ្ចូល។'))+(p.error?' '+esc(p.error):'')+'</p>')+
+          (p.smart?'<p style="color:#b91c1c">'+esc(smartLabel(L,p.smart))+'</p>':'')+(p.rows.length?'':'<p>'+esc(L('這頁沒有自動帶出資料。可展開原表逐列補登。','No rows were recognized on this page. Open the original form to enter them.','មិនបានស្គាល់ជួរទិន្នន័យ។ អាចបើកទម្រង់ដើមដើម្បីបញ្ចូល។'))+(p.error?' '+esc(p.error):'')+'</p>')+
           '<div data-rows></div><button type="button" data-add>'+esc(L('＋ 加一列','＋ Add row','＋ បន្ថែមជួរ'))+'</button>';
         host.append(section);
-        const rows=p.rows.flatMap(row=>options.prepare(row,p)).filter(Boolean);
+        const rows=p.rows.flatMap(row=>[].concat(options.prepare(row,p)||[]).filter(Boolean).map(r=>{if(row._uncertain&&!r._uncertain)Object.defineProperty(r,'_uncertain',{value:row._uncertain,enumerable:false,writable:true});return r;}));
         (rows.length?rows:[options.blank?.()||{}]).forEach(row=>addRow(section,row));
         return section;
       });
+      host.oninput=e=>{const el=e.target.closest('[data-uncertain]');if(el){el.style.outline='';el.removeAttribute('data-uncertain');}};
       host.onclick=e=>{
         if(e.target.closest('[data-remove]'))e.target.closest('[data-row]').remove();
         if(e.target.closest('[data-add]')){
@@ -369,7 +433,14 @@
         }
       };
       save.disabled=false;
+      let unsureAcked=false;
       save.onclick=async()=>{
+        const pending=[...host.querySelectorAll('[data-uncertain]')].filter(el=>el.closest('[data-row]')&&el.value.trim());
+        if(pending.length&&!unsureAcked){
+          unsureAcked=true;pending[0].scrollIntoView({block:'center'});
+          status.textContent=L('還有 '+pending.length+' 個紅框欄位沒改過，請再核對一次；確定無誤再按一次儲存。',pending.length+' outlined fields were not changed. Check them, then press save again.','នៅមានវាល '+pending.length+' ដែលមិនទាន់ពិនិត្យ។ ចុចរក្សាទុកម្តងទៀត។');
+          return;
+        }
         const batch=[];
         for(const section of sections){
           for(const card of section.querySelectorAll('[data-row]')){
@@ -403,7 +474,8 @@
     tin:['Time In','Check In','In Time','Arrival','進入時間','入廠時間','進廠時間','入倉時間','到廠時間','遲到時間','上班時間','ម៉ោងចូល'],
     tout:['Time Out','Check Out','Out Time','Departure','離開時間','出廠時間','離廠時間','出倉時間','下班時間','ម៉ោងចេញ']
   };
-  const api={date,time,period,token,hash,plan,tableRows,wordLines,accessFallback,common,open,staff,staffId};
+  const api={date,time,period,token,hash,plan,tableRows,wordLines,accessFallback,common,open,staff,staffId,
+    read,smart:{available:smartAvailable,fields:smartFields,rows:smartRows,url:smartUrl}};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
   else g.VRTLogScan=api;
 })(typeof window==='undefined'?globalThis:window);
