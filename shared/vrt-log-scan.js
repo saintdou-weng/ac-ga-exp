@@ -225,9 +225,9 @@
       value:x.str,x:x.transform[4],right:x.transform[4]+x.width,y:-x.transform[5],h:x.height||10
     })));
   }
-  /* Smart Scan: shared Gemini backend (gas/vrt-smart-scan.gs). Off until SMART_URL is set
+  /* Smart Scan: shared Gemini backend (gas/vrt-smart-scan.gs). Live since 2026-12-12 (SMART_URL below)
      after the owner deploys it; Tesseract stays the fallback. No key ever reaches the browser. */
-  const SMART_URL='';
+  const SMART_URL='https://script.google.com/macros/s/AKfycbwlalSt7n7SD7g5YlZB8MNZ7G3jr_hqC9NVrFxtIde7YW7o1Sr_opopXcHDZRNZrDrZ/exec';
   const smartUrl=()=>{try{return g.VRT_SMART_SCAN_URL||g.localStorage?.getItem('vrt_smart_scan_url')||SMART_URL;}catch(e){return SMART_URL;}};
   let smartHealth=null;
   function smartPost(body,ms){
