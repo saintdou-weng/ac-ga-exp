@@ -117,7 +117,7 @@
      matching PO lines' quantity and date for review. Nothing is saved until the normal save is confirmed. */
   function logScan(){
     if(window.VRTLogScan)return Promise.resolve(window.VRTLogScan);
-    return new Promise((resolve,reject)=>{const el=document.createElement('script');el.src='shared/vrt-log-scan.js?v=20261212.a56';el.onload=()=>resolve(window.VRTLogScan);el.onerror=()=>reject(Error('Scanner did not load'));document.head.append(el);});
+    return new Promise((resolve,reject)=>{const el=document.createElement('script');el.src='shared/vrt-log-scan.js?v=20261213.t180';el.onload=()=>resolve(window.VRTLogScan);el.onerror=()=>reject(Error('Scanner did not load'));document.head.append(el);});
   }
   const dnNorm=v=>String(v??'').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
   function matchLine(row){

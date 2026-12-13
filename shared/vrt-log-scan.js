@@ -268,7 +268,7 @@
   }
   async function smartRead(canvas,options,health){
     const reply=await smartPost({action:'extract',module:options.smartModule||'generic',title:options.title||'',
-      hint:options.smartHint||'',fields:smartFields(options),mime:'image/jpeg',data:smartImage(canvas)},70000);
+      hint:options.smartHint||'',fields:smartFields(options),mime:'image/jpeg',data:smartImage(canvas)},180000);
     if(!reply||!reply.ok)throw Error('Smart Scan: '+(reply&&reply.code||'failed'));
     return {rows:smartRows(reply,options),mock:!!reply.mock,note:reply.note||'',model:reply.model||health.model||''};
   }
@@ -335,7 +335,7 @@
         if(rows.length&&(!options.rotatePaper||options.parseRows||rows.filter(r=>date(r.date||r.inDate)&& (r.emp||r.name)&& (time(r.inTime)||time(r.outTime))).length>=Math.max(1,Math.ceil(rows.length*0.6))))break;
       }catch(e){error=e.message;break;}
     }
-    return [{label:file.name,rows:best,image:previewImage(bestCanvas),error:best.length?'':error}];
+    return [{label:file.name,rows:best,image:previewImage(bestCanvas),error:best.length?'':error,smartError:options._smartError||''}];
   }
 
   let staffPromise;
@@ -394,7 +394,7 @@
     const loading=L('正在讀取表單…','Reading form…','កំពុងអានទម្រង់…');
     status.textContent=loading;
     try{
-      const pages=await read(file,options,(i,n,kind)=>{status.textContent=kind==='smart'?L('AI 辨識中…','AI is reading the form…','AI កំពុងអាន…'):loading+' '+i+'/'+n;});
+      const pages=await read(file,options,(i,n,kind)=>{status.textContent=kind==='smart'?L('AI 辨識中…（約 1–2 分鐘，請勿關閉）','AI is reading the form… (about 1–2 minutes, keep this open)','AI កំពុងអាន… (ប្រហែល 1–2 នាទី)'):loading+' '+i+'/'+n;});
       if(!dialog.isConnected)return;
       if(!pages.length)throw Error(L('沒有找到可讀的工作表','No readable sheets','រកមិនឃើញសន្លឹកទិន្នន័យ'));
       status.textContent=L('核對每列的日期、時間和識別資料，刪去不需要的列再儲存。','Review the date, time and identifiers on each row. Remove unwanted rows before saving.','ពិនិត្យកាលបរិច្ឆេទ ម៉ោង និងលេខសម្គាល់ក្នុងជួរនីមួយៗ រួចរក្សាទុក។');
@@ -416,7 +416,7 @@
       const sections=pages.map((p,i)=>{
         const section=document.createElement('section');section.dataset.page=String(i);
         section.innerHTML='<h3 style="overflow-wrap:anywhere;font-size:14px">'+esc(p.label)+'</h3>'+(p.image?'<details><summary>'+esc(L('檢視原始表單','View original form','មើលទម្រង់ដើម'))+'</summary><img src="'+esc(p.image)+'" alt="" style="max-width:100%"></details>':'')+
-          (p.smart?'<p style="color:#b91c1c">'+esc(smartLabel(L,p.smart))+'</p>':'')+(p.rows.length?'':'<p>'+esc(L('這頁沒有自動帶出資料。可展開原表逐列補登。','No rows were recognized on this page. Open the original form to enter them.','មិនបានស្គាល់ជួរទិន្នន័យ។ អាចបើកទម្រង់ដើមដើម្បីបញ្ចូល។'))+(p.error?' '+esc(p.error):'')+'</p>')+
+          (p.smart?'<p style="color:#b91c1c">'+esc(smartLabel(L,p.smart))+'</p>':'')+(p.smartError&&!p.smart?'<p style="color:#b91c1c">'+esc(L('AI 辨識沒有完成（'+p.smartError+'），下面是手機本機辨識結果，可能缺漏，請逐列核對或重新上傳。','AI reading did not finish ('+p.smartError+'); the rows below come from on-device OCR and may be incomplete. Check each row or upload again.','AI មិនបានអានចប់ ('+p.smartError+')។ សូមពិនិត្យជួរនីមួយៗ ឬផ្ទុកឡើងម្ដងទៀត។'))+'</p>':'')+(p.rows.length?'':'<p>'+esc(L('這頁沒有自動帶出資料。可展開原表逐列補登。','No rows were recognized on this page. Open the original form to enter them.','មិនបានស្គាល់ជួរទិន្នន័យ។ អាចបើកទម្រង់ដើមដើម្បីបញ្ចូល។'))+(p.error?' '+esc(p.error):'')+'</p>')+
           '<div data-rows></div><button type="button" data-add>'+esc(L('＋ 加一列','＋ Add row','＋ បន្ថែមជួរ'))+'</button>';
         host.append(section);
         const rows=p.rows.flatMap(row=>[].concat(options.prepare(row,p)||[]).filter(Boolean).map(r=>{if(row._uncertain&&!r._uncertain)Object.defineProperty(r,'_uncertain',{value:row._uncertain,enumerable:false,writable:true});return r;}));
