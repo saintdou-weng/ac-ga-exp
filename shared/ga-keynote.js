@@ -75,7 +75,7 @@
     var th = '<div class="gk-th">' + (p ? '<img loading="lazy" src="' + esc(thumb(p.u, 200)) + '" alt="">' + (r.photos.length > 1 ? '<i>' + r.photos.length + '</i>' : '') : esc(r.icon || '📄')) + '</div>';
     return '<div class="gk-row ui-nomo" data-gk="' + i + '" role="button" tabindex="0">' + (opt.select ? '<input type="checkbox" class="gk-sel ' + esc(opt.select) + '" value="' + esc(r.key) + '">' : '') + th +
       '<div class="gk-mid"><div class="gk-t">' + esc(r.title || '—') + '</div><div class="gk-s">' + esc([r.ref, day(r.date), r.sub].filter(Boolean).join(' · ')) + '</div></div>' +
-      '<div class="gk-r">' + (r.amount != null && r.amount !== '' ? '<b>' + money(r.amount) + '</b>' : '') + badge(r.status) + '</div></div>';
+      '<div class="gk-r">' + (r.amount != null && r.amount !== '' ? '<b>' + esc(r.amountLabel || money(r.amount)) + '</b>' : '') + badge(r.status) + '</div></div>';
   }
   function list(host, recs, opt) {
     addCss(); opt = opt || {};
@@ -178,7 +178,7 @@
     var p0 = r.photos && r.photos[0];
     return '<div class="gk-card"><div class="gk-id"><div class="gk-face' + (p0 ? ' ph' : '') + '"' + (p0 ? ' data-big="' + esc(p0.u) + '"' : '') + '>' + (p0 ? '<img loading="lazy" src="' + esc(thumb(p0.u, 600)) + '" alt="">' : esc(r.icon || '📄')) + '</div>' +
       '<div class="gk-who"><span class="gk-chip">' + esc(r.ref || '—') + '</span><div class="gk-name">' + esc(r.title || '—') + '</div><div class="gk-sub">' + esc([day(r.date), r.sub].filter(Boolean).join(' · ')) + '</div>' +
-      '<div class="gk-meta">' + badge(r.status) + (r.amount != null && r.amount !== '' ? '<span class="gk-amt">' + money(r.amount) + '</span>' : '') + '</div></div></div>' +
+      '<div class="gk-meta">' + badge(r.status) + (r.amount != null && r.amount !== '' ? '<span class="gk-amt">' + esc(r.amountLabel || money(r.amount)) + '</span>' : '') + '</div></div></div>' +
       (withLinks && ((r.links && r.links.length) || (r.acts && r.acts.length)) ? '<div class="gk-links">' + (r.links || []).map(function (k) { return '<a target="_blank" rel="noopener" href="' + esc(k.u) + '">' + esc(k.t) + '</a>'; }).join('') + (r.acts || []).map(function (k, j) { return '<button class="gk-act ui-nomo" data-act="' + j + '">' + esc(k.t) + '</button>'; }).join('') + '</div>' : '') + '</div>';
   }
   function secHtml(r, j) {
@@ -198,7 +198,7 @@
         var mm = month(h.date); if (mm !== lastM) { html += '<div class="gk-mon">' + esc(mm) + '</div>'; lastM = mm; }
         var q = cur.recs.indexOf(h); if (q < 0) q = cur.recs.findIndex(function (x) { return x.key === h.key; });
         html += '<div class="gk-h' + (h.key === r.key ? ' cur' : ' go') + '" data-j="' + q + '" data-k="' + esc(h.key) + '"><span class="d">' + esc(day(h.date)) + '</span>' + badge(h.status) +
-          '<span class="w">' + esc([h.ref, h.title !== r.title ? h.title : '', h.who].filter(Boolean).join(' · ')) + '</span>' + (h.amount != null && h.amount !== '' ? '<span class="a">' + money(h.amount) + '</span>' : '') + '</div>';
+          '<span class="w">' + esc([h.ref, h.title !== r.title ? h.title : '', h.who].filter(Boolean).join(' · ')) + '</span>' + (h.amount != null && h.amount !== '' ? '<span class="a">' + esc(h.amountLabel || money(h.amount)) + '</span>' : '') + '</div>';
         if (h.photos && h.photos.length) html += '<div class="gk-pg" style="padding-top:0">' + h.photos.slice(0, 4).map(function (p) { return '<a href="' + esc(p.u) + '" target="_blank" rel="noopener"><img loading="lazy" src="' + esc(thumb(p.u, 300)) + '" alt=""></a>'; }).join('') + '</div>';
       });
       out += idHtml(r, false) + html + '</div>';
@@ -266,7 +266,7 @@
     };
     var groupOf = function (rows) {
       var m = {}, o = [];
-      rows.forEach(function (r) { var k = String(r[3] || '').trim() || [r[0], r[1], r[2]].join('|'); if (!m[k]) { m[k] = []; o.push(k); } m[k].push(r); });
+      rows.forEach(function (r) { var k = root.mtRequestKey ? root.mtRequestKey(r) : JSON.stringify([String(r[3] || '').trim(),String(r[0] || '').trim(),String(r[1] || '').trim(),String(r[2] || '').trim()]); if (!m[k]) { m[k] = []; o.push(k); } m[k].push(r); });
       return o.map(function (k) { return { key: k, rows: m[k], first: m[k][0] }; });
     };
     var statusOf = function (rows) {
@@ -278,12 +278,12 @@
       var r = g.first, rows = g.rows.filter(function (x) { var s = root.mtStatus ? root.mtStatus(x[13]) : x[13]; return s !== '已作廢'; }); if (!rows.length) rows = g.rows;
       var names = [], photos = [];
       rows.forEach(function (x) { var n = String(x[4] || '').trim(); if (n && names.indexOf(n) < 0) names.push(n); x.forEach(function (c) { var u = String(c || ''); if (isImg(u)) photos.push({ u: u, date: x[0] }); }); });
-      var amt = rows.reduce(function (s, x) { return s + (Number(sys === 'rep' ? (x[19] || x[11]) : (x[18] || x[11])) || 0); }, 0);
+      var info = root.mtSumInfo ? root.mtSumInfo(sys, rows) : null; var amt = info ? info.total : rows.reduce(function (s, x) { return s + (Number(sys === 'rep' ? (x[19] || x[11]) : (x[18] || x[11])) || 0); }, 0);
       var link = String((sys === 'rep' ? r[20] : r[19]) || '');
       var dept = root.mtDeptLabel ? root.mtDeptLabel(r[2]) : r[2];
       return {
         key: sys + ':' + g.key, ref: r[3] || '', chip: r[3] || names[0] || '', dept: dept, loc: sys === 'rep' ? r[6] : '', nameList: names, icon: sys === 'rep' ? '🔧' : '🛒', title: names.join(' · ') || '—', names: names.map(function (n) { return n.toLowerCase(); }),
-        sub: [dept, r[1], sys === 'rep' ? r[6] : ''].filter(Boolean).join(' · '), who: r[1], date: r[0], amount: amt, status: mtStat(g.status || statusOf(g.rows)), photos: photos,
+        sub: [dept, r[1], sys === 'rep' ? r[6] : ''].filter(Boolean).join(' · '), who: r[1], date: r[0], amount: amt, amountLabel: root.mtSumLabel ? root.mtSumLabel(sys, rows) : '', status: mtStat(g.status || statusOf(g.rows)), photos: photos,
         links: /^https?:/.test(link) ? [{ t: '📄 ' + L('報告', 'Report', 'របាយការណ៍'), u: link }] : [],
         orig: cards ? function () { var c = cards[i]; if (!c) return null; var k = c.cloneNode(true); k.classList.remove('gk-hide'); return k; } : null
       };
