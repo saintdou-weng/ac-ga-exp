@@ -102,6 +102,15 @@ SI.typeLabel = function (t) {
      });                                                            */
 var CUSTOM = {};
 SI.register = function (type, handler) { CUSTOM[type] = handler; };
+/* 12/15 Paul: a special-format reader (e.g. the side-by-side VRT repair blocks) is used only when it
+   recognises the sheet. A plain one-row-per-item sheet of the same type uses the normal reader,
+   so ordinary repair / expense tables and photo imports are no longer read as empty. */
+function useCustom(type, ctx) {
+  var c = CUSTOM[type];
+  if (!c || !c.parse) return false;
+  if (!c.detect) return true;
+  try { return c.detect(ctx) > 0; } catch (e) { return false; }
+}
 
 /* ═══════════ 3. 表頭偵測 ═══════════ */
 function norm(v) {
@@ -315,7 +324,62 @@ SI.fingerprintOf = function (type, r) {
 
 /* ═══════════ 7. 讀檔 ═══════════ */
 /* Check the filename after selection so Android can select XLSB with a generic MIME type. */
+/* 12/15 Paul: a photo or PDF of a repair / purchase form goes through the same Smart Import button.
+   The shared AI reader (vrt-log-scan.js, Gemini backend) reads it into a small table, and the usual
+   detect → preview → draft steps run unchanged. Imports stay drafts; nothing is approved here. */
+var PHOTO_COLS = [
+  ['date', 'Date'], ['item', 'Item'], ['spec', 'Spec'], ['qty', 'Qty'], ['unit', 'Unit'], ['price', 'Unit Price'],
+  ['amount', 'Amount'], ['dept', 'Dept'], ['applicant', 'Applicant'], ['supplier', 'Supplier'],
+  ['location', 'Location'], ['issue', 'Problem'], ['remarks', 'Remarks'], ['poNo', 'PO No'], ['repairNo', 'Repair No']
+];
+function isPhotoFile(f) { return /^image\//.test(f && f.type || '') || /\.(jpe?g|png|heic|webp|pdf)$/i.test(String(f && f.name || '')) || (f && f.type) === 'application/pdf'; }
+function loadScan() {
+  if (window.VRTLogScan) return Promise.resolve(window.VRTLogScan);
+  return new Promise(function (resolve, reject) {
+    var el = document.createElement('script');
+    el.src = 'https://saintdou-weng.github.io/ac-ga-exp/shared/vrt-log-scan.js?v=20261215.photo';
+    el.onload = function () { window.VRTLogScan ? resolve(window.VRTLogScan) : reject(new Error('scan')); };
+    el.onerror = function () { reject(new Error(L3('辨識程式載入失敗，請檢查網路後重試', 'Could not load the form reader. Check the internet and try again', 'មិនអាចផ្ទុកកម្មវិធីអាន'))); };
+    document.head.appendChild(el);
+  });
+}
+SI.readPhoto = function (file) {
+  return loadScan().then(function (S) {
+    var fields = PHOTO_COLS.map(function (c) {
+      return { key: c[0], label: c[1], type: c[0] === 'date' ? 'date' : ['qty', 'price', 'amount'].indexOf(c[0]) >= 0 ? 'number' : 'text', alias: [c[1]] };
+    });
+    return S.read(file, {
+      fields: fields, smartModule: 'generic', title: 'GA repair or purchase form', dateOptional: true,
+      identities: ['item', 'issue'], detailKeys: ['qty', 'location'],
+      smartHint: 'General Affairs form: repair request (problem, location) or purchase / temporary purchase (item, quantity, unit, price). One row per item or problem. Copy text exactly, including Khmer. Leave a field empty if it is not on the form.'
+    });
+  }).then(function (pages) {
+    var rows = [].concat.apply([], pages.map(function (p) { return p.rows || []; }));
+    if (!rows.length) {
+      var why = pages.map(function (p) { return p.error || p.smartError || ''; }).filter(Boolean)[0] || '';
+      throw new Error(L3('照片沒有讀到資料，請拍清楚一點或改用 Excel', 'No rows were read from the photo. Take a clearer photo or use Excel', 'មិនបានអានទិន្នន័យពីរូបថត') + (why ? '（' + why + '）' : ''));
+    }
+    var wb = XLSX.utils.book_new();
+    function add(name, list) {
+      if (!list.length) return;
+      var aoa = [PHOTO_COLS.map(function (c) { return c[1]; })].concat(list.map(function (r) {
+        return PHOTO_COLS.map(function (c) { var v = r[c[0]]; return v == null ? '' : v; });
+      }));
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), name);
+    }
+    var has = function (r, k) { return String(r[k] == null ? '' : r[k]).trim() !== ''; };
+    add('Repair photo', rows.filter(function (r) { return has(r, 'issue'); }));
+    add('Items photo', rows.filter(function (r) { return !has(r, 'issue') && has(r, 'item'); }));
+    if (!wb.SheetNames.length) throw new Error(L3('照片沒有讀到品項或故障內容', 'No item or problem was read from the photo', 'មិនបានអានទំនិញ ឬបញ្ហា'));
+    wb._fromPhoto = true;
+    return wb;
+  });
+};
 SI.readFile = function (file) {
+  if (isPhotoFile(file)) {
+    if (typeof XLSX === 'undefined') return Promise.reject(new Error(L3('SheetJS 未載入', 'The table reader did not load — reload the page', 'កម្មវិធីអានមិនទាន់ផ្ទុក')));
+    return SI.readPhoto(file);
+  }
   if (!/\.(xlsx|xlsb|xls|xlsm|csv)$/i.test(String(file&&file.name||''))) {
     return Promise.reject(new Error(L3('請選擇支援的檔案（.xlsx、.xlsb、.xls、.xlsm 或 .csv）','Choose a supported file (.xlsx, .xlsb, .xls, .xlsm or .csv)','សូមជ្រើសឯកសារ .xlsx, .xlsb, .xls, .xlsm ឬ .csv')));
   }
@@ -356,7 +420,7 @@ SI.scan = function (files) {
         var parsed = { records: [], skip: {}, errors: [] };
         if (det.type) {
           try {
-            parsed = (CUSTOM[det.type] && CUSTOM[det.type].parse)
+            parsed = useCustom(det.type, ctx)
               ? { records: CUSTOM[det.type].parse(ctx) || [], skip: {}, errors: [] }
               : SI.parseLong(ctx, det.type);
           } catch (err) {
@@ -366,7 +430,7 @@ SI.scan = function (files) {
         (parsed.records || []).forEach(function (r) {
           r._fp = SI.fingerprintOf(det.type, r);
           GA.stamp(r, {
-            source: 'excel', sourceFile: f.name, sourceSheet: sn,
+            source: wb._fromPhoto ? 'photo' : 'excel', sourceFile: f.name, sourceSheet: sn,
             sourceRow: r._row, importBatchId: batchId,
             prefix: det.type || 'rec'
           });
@@ -444,9 +508,9 @@ SI.openModal = function (opt) {
           '<input type="file" id="si-file" multiple>' +
           '<div class="ga-dz-i">📄</div>' +
           '<div class="ga-dz-t">' +
-            (GA.lang === 'zh' ? '拖放或點選：可一次選多個檔案<br><small>xlsx / xlsb / xls / xlsm / csv — 不必先分成 PO、維修、燃油、費用</small>'
-             : GA.lang === 'km' ? 'អូសទម្លាក់ ឬចុចដើម្បីជ្រើសរើសឯកសារច្រើន<br><small>xlsx / xlsb / xls / xlsm / csv</small>'
-             : 'Drag & drop or tap — you can pick several files at once<br><small>xlsx / xlsb / xls / xlsm / csv — no need to split by type first</small>') +
+            (GA.lang === 'zh' ? '拖放或點選：可一次選多個檔案<br><small>xlsx / xlsb / xls / xlsm / csv — 不必先分成 PO、維修、燃油、費用<br>📷 也可拍照或選維修單／請購單照片、PDF（AI 辨識，匯入為草稿，請逐列核對）</small>'
+             : GA.lang === 'km' ? 'អូសទម្លាក់ ឬចុចដើម្បីជ្រើសរើសឯកសារច្រើន<br><small>xlsx / xlsb / xls / xlsm / csv · 📷 រូបថត / PDF ទម្រង់ជួសជុល ឬទិញ (AI អាន ជាព្រាង)</small>'
+             : 'Drag & drop or tap — you can pick several files at once<br><small>xlsx / xlsb / xls / xlsm / csv — no need to split by type first<br>📷 Photos or PDFs of repair / purchase forms work too (AI reads them, imported as drafts, check each row)</small>') +
           '</div>' +
         '</div>' +
         '<div id="si-result"></div>' +
@@ -542,7 +606,7 @@ SI.openModal = function (opt) {
         s.detect.module = TYPES[this.value].module;
         s.detect.reason = L3('使用者指定', 'set by user', 'កំណត់ដោយអ្នកប្រើ');
         try {
-          var p = (CUSTOM[this.value] && CUSTOM[this.value].parse)
+          var p = useCustom(this.value, s.rawCtx)
             ? { records: CUSTOM[this.value].parse(s.rawCtx) || [] }
             : SI.parseLong(s.rawCtx, this.value);
           s.records = p.records;
