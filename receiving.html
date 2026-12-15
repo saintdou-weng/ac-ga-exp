@@ -217,14 +217,14 @@ tbody td.num { text-align: right; font-variant-numeric: tabular-nums; }
 <script type="text/x-ac-after-storage" src="shared/ga-core.js?v=20261202dg5"></script>
 <script type="text/x-ac-after-storage" src="shared/ga-cloud-diagnostic.js?v=3.9.23"></script>
 <script type="text/x-ac-after-storage" src="shared/ga-data.js?v=3.9.26"></script>
-<script type="text/x-ac-after-storage" src="shared/ga-import.js?v=20261215-photo"></script>
+<script type="text/x-ac-after-storage" src="shared/ga-import.js?v=20261215-count"></script>
 <script type="text/x-ac-after-storage" src="shared/ga-telegram.js?v=20261112a"></script>
 <script src="shared/ga-compact.js?v=20261112a" defer></script>
 <script type="text/x-ac-after-storage" src="shared/ga-smart-sync.js?v=3.9.31"></script>
 <script type="text/x-ac-after-storage" src="shared/ga-auto-sync.js?v=3.9.25"></script>
 <script type="text/x-ac-after-storage" src="shared/ga-vrt-parsers.js?v=3.9.25"></script>
 <script type="text/x-ac-after-storage">/* GA is not defined fallback：單獨開檔時自動從 GitHub 補載 shared/ */
-if(typeof GA==="undefined"){document.write('<scr'+'ipt src="https://saintdou-weng.github.io/ac-ga-exp/shared/ga-core.js?v=20261202dg5"></scr'+'ipt>');document.write('<scr'+'ipt src="https://saintdou-weng.github.io/ac-ga-exp/shared/ga-data.js?v=3.9.26"></scr'+'ipt>');document.write('<scr'+'ipt src="https://saintdou-weng.github.io/ac-ga-exp/shared/ga-import.js?v=20261215-photo"></scr'+'ipt>');document.write('<scr'+'ipt src="https://saintdou-weng.github.io/ac-ga-exp/shared/ga-telegram.js?v=20261112a"></scr'+'ipt>');document.write('<scr'+'ipt src="https://saintdou-weng.github.io/ac-ga-exp/shared/ga-auto-sync.js?v=3.9.25"></scr'+'ipt>');document.write('<scr'+'ipt src="https://saintdou-weng.github.io/ac-ga-exp/shared/ga-smart-sync.js?v=3.9.31"></scr'+'ipt>');}
+if(typeof GA==="undefined"){document.write('<scr'+'ipt src="https://saintdou-weng.github.io/ac-ga-exp/shared/ga-core.js?v=20261202dg5"></scr'+'ipt>');document.write('<scr'+'ipt src="https://saintdou-weng.github.io/ac-ga-exp/shared/ga-data.js?v=3.9.26"></scr'+'ipt>');document.write('<scr'+'ipt src="https://saintdou-weng.github.io/ac-ga-exp/shared/ga-import.js?v=20261215-count"></scr'+'ipt>');document.write('<scr'+'ipt src="https://saintdou-weng.github.io/ac-ga-exp/shared/ga-telegram.js?v=20261112a"></scr'+'ipt>');document.write('<scr'+'ipt src="https://saintdou-weng.github.io/ac-ga-exp/shared/ga-auto-sync.js?v=3.9.25"></scr'+'ipt>');document.write('<scr'+'ipt src="https://saintdou-weng.github.io/ac-ga-exp/shared/ga-smart-sync.js?v=3.9.31"></scr'+'ipt>');}
 </script>
 
 <link rel="stylesheet" href="shared/ga-po-workspace.css?v=3.9.20">
@@ -1406,9 +1406,11 @@ function recvSmartImport(){
       return [];
     },
     onImport:function(payload){
-      let addRec=0, addItem=0;
+      let addRec=0, addItem=0, cntSkip=0;
       (payload.inventory||[]).forEach(function(r){
         if(!r.item) return;
+        // 盤點表（有實盤數欄）只在「採購／庫存」頁寫實盤，這裡不新增品項
+        if(r.count!==undefined&&r.count!==null&&r.count!==''){ cntSkip++; return; }
         if(items.some(function(i){return (i.name||'').toLowerCase()===String(r.item).toLowerCase();})) return;
         items.push({ id:newId(), no:items.length+1, name:r.item, category:r.category||'Other',
           brand:r.spec||'', size:'', stock:GA.num(r.qty)||0, minStock:GA.num(r.minStock)||(settings.lowThreshold||5),
@@ -1432,6 +1434,7 @@ function recvSmartImport(){
       });
       if(typeof recvMigrateCatalog==='function') recvMigrateCatalog();
       saveLocal(); renderAll();
+      if(cntSkip) setTimeout(function(){ toast(recvI('盤點表 '+cntSkip+' 列未匯入：請到「採購／庫存」頁用智慧匯入寫實盤','Stock count: '+cntSkip+' rows skipped here; import them on the Procurement / Inventory page','រាប់ស្តុក '+cntSkip+' ជួរ៖ សូមនាំចូលនៅទំព័រទិញ'),'error'); },3400);
       toast(recvI('匯入完成：收發 +'+addRec+(addItem?'，品項 +'+addItem:''),'Imported: records +'+addRec+(addItem?', items +'+addItem:''),'នាំចូលរួចរាល់៖ កំណត់ត្រា +'+addRec+(addItem?', មុខទំនិញ +'+addItem:'')),'success');
     }
   });
