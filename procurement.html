@@ -392,12 +392,12 @@ html,body{max-width:100%;overflow-x:hidden}
 <script src="shared/vrt-photo-panel-v1.js?v=20261210.3"></script>
 <script src="shared/ga-cloud-diagnostic.js?v=3.9.23"></script>
 <script src="shared/ga-data.js?v=3.9.26"></script>
-<script src="shared/ga-import.js?v=20261215-photo"></script>
+<script src="shared/ga-import.js?v=20261215-count"></script>
 <script src="shared/ga-telegram.js?v=20261112a"></script>
 <script src="shared/ga-compact.js?v=20261112a" defer></script>
 <script src="shared/ga-vrt-parsers.js?v=3.9.25"></script>
 <script>/* GA is not defined fallback：單獨開檔時自動從 GitHub 補載 shared/ */
-if(typeof GA==="undefined"){document.write('<scr'+'ipt src="https://saintdou-weng.github.io/ac-ga-exp/shared/ga-core.js?v=20261202dg5"></scr'+'ipt>');document.write('<scr'+'ipt src="https://saintdou-weng.github.io/ac-ga-exp/shared/ga-data.js?v=3.9.26"></scr'+'ipt>');document.write('<scr'+'ipt src="https://saintdou-weng.github.io/ac-ga-exp/shared/ga-import.js?v=20261215-photo"></scr'+'ipt>');document.write('<scr'+'ipt src="https://saintdou-weng.github.io/ac-ga-exp/shared/ga-telegram.js?v=20261112a"></scr'+'ipt>');}
+if(typeof GA==="undefined"){document.write('<scr'+'ipt src="https://saintdou-weng.github.io/ac-ga-exp/shared/ga-core.js?v=20261202dg5"></scr'+'ipt>');document.write('<scr'+'ipt src="https://saintdou-weng.github.io/ac-ga-exp/shared/ga-data.js?v=3.9.26"></scr'+'ipt>');document.write('<scr'+'ipt src="https://saintdou-weng.github.io/ac-ga-exp/shared/ga-import.js?v=20261215-count"></scr'+'ipt>');document.write('<scr'+'ipt src="https://saintdou-weng.github.io/ac-ga-exp/shared/ga-telegram.js?v=20261112a"></scr'+'ipt>');}
 </script>
 
 <link rel="stylesheet" href="shared/ga-po-workspace.css?v=3.9.20">
@@ -3088,7 +3088,11 @@ function procImport(){
       const po=(payload.po||[]), recv=(payload.receiving||[]), inv=(payload.inventory||[]);
       let msg=[];
       if(recv.length){ importRecvRecords(recv); msg.push(L3('收貨 +','Receipts +','ការទទួល +')+recv.length); }
-      if(inv.length){ importInvItems(inv); msg.push(L3('品項 +','Items +','មុខទំនិញ +')+inv.length); }
+      // 09.02 盤點：有「實盤／盤點數」欄的列 → 預覽後寫入實盤數，不新增品項
+      const cntRows=inv.filter(r=>r.count!==undefined&&r.count!==null&&r.count!=='');
+      const itemRows=inv.filter(r=>cntRows.indexOf(r)<0);
+      if(itemRows.length){ importInvItems(itemRows); msg.push(L3('品項 +','Items +','មុខទំនិញ +')+itemRows.length); }
+      if(cntRows.length) msg.push(L3('盤點 ','Stock count ','រាប់ស្តុក ')+cntRows.length+L3(' 列待確認',' rows to confirm',' ជួររង់ចាំ'));
       if(po.length){
         if(meta.mode==='submitted' && canSubmit){
           // 匯入並送核可：走原有提交流程（狀態 submitted，Telegram 核可請求）
@@ -3101,7 +3105,63 @@ function procImport(){
       }
       GA.toast('📥 '+(msg.join(L3('，',', ',', '))||L3('無資料匯入','Nothing imported','គ្មានទិន្នន័យនាំចូល')));
       saveState(); render();
+      if(cntRows.length) importStockCounts(cntRows);
     }
+  });
+}
+/* 09.02 盤點匯入：對到既有品項才寫實盤數；先列出帳面／實盤／差異，按確認才寫入；
+   對不到的品項只列出，不自動新增；已有的實盤數會標示「取代」 */
+function stockCountPlan(rows){
+  const nm=v=>String(v==null?'':v).trim().toLowerCase().replace(/\s+/g,' ');
+  const items=allItems(), seen={}, miss=[], other=[];
+  rows.forEach(r=>{
+    const key0=nm(r.item); if(!key0) return;
+    const it=items.find(i=>nm(i.name)===key0||nm(i.cn)===key0||nm(i.nameEn)===key0||(i.cn&&nm(i.cn+' '+i.name)===key0));
+    if(!it){ miss.push(String(r.item)); return; }
+    let m=invDisplayMonth;
+    const dm=String(r.date||'').match(/^(\d{4})-(\d{1,2})/);
+    if(dm){ if(+dm[1]!==YEAR){ other.push(String(r.item)+' ('+dm[1]+')'); return; } m=+dm[2]-1; }
+    getInvMonth(m);
+    const key=getMonthKey(m,YEAR), rec=invRecords[key][it.id]||{open:0,purchase:0,used:0};
+    const book=Math.max(0,(rec.open||0)+(rec.purchase||0)-(rec.used||0));
+    seen[key+'|'+it.id]={m:m,key:key,id:it.id,name:it.cn?it.cn+' '+it.name:it.name,
+      book:book,count:Math.max(0,Math.round(GA.num(r.count))),old:invCountOf(key,it.id)};   // 同品項同月以最後一列為準
+  });
+  const lines=Object.values(seen);
+  return {lines:lines,change:lines.filter(l=>l.old!==l.count),miss:miss,other:other};
+}
+function importStockCounts(rows){
+  const p=stockCountPlan(rows);
+  const mLbl=m=>L3(YEAR+'年'+(m+1)+'月',YEAR+'-'+String(m+1).padStart(2,'0'),YEAR+'-'+String(m+1).padStart(2,'0'));
+  const months=[...new Set(p.change.map(l=>l.m))];
+  const out=[];
+  p.change.slice(0,25).forEach(l=>{
+    const d=l.count-l.book;
+    out.push((months.length>1?mLbl(l.m)+' ':'')+l.name+'：'+L3('帳 ','book ','បញ្ជី ')+l.book+' → '+L3('實盤 ','count ','រាប់ ')+l.count+
+      (d?'（'+(d>0?'+':'')+d+'）':'')+(l.old!==null?L3('［取代原實盤 ',' [replaces ',' [ជំនួស ')+l.old+L3('］',']',']'):''));
+  });
+  if(p.change.length>25) out.push(L3('…另 ','… and ','… និង ')+(p.change.length-25)+L3(' 項',' more',''));
+  if(p.miss.length) out.push('','⚠️ '+L3('找不到品項（不會新增，請先在品項設定建立或改名）：','Items not found (not added; create or rename them first): ','រកមិនឃើញ: ')+p.miss.slice(0,15).join('、')+(p.miss.length>15?' …':''));
+  if(p.other.length) out.push('⚠️ '+L3('不是今年的列，略過：','Not this year, skipped: ','មិនមែនឆ្នាំនេះ: ')+p.other.slice(0,10).join('、'));
+  if(!p.change.length){
+    GA.toast(L3('盤點：沒有要更新的實盤數','Stock count: nothing to update','គ្មានអ្វីត្រូវកែ')+(p.miss.length?L3('（找不到 ',' (not found ',' (')+p.miss.length+L3(' 項）',')',')'):''),p.miss.length?'err':'');
+    if(p.miss.length||p.other.length) GA.confirm(out.join('\n'),L3('盤點匯入','Stock count import','នាំចូលការរាប់'));
+    return Promise.resolve(false);
+  }
+  const title=L3('盤點匯入','Stock count import','នាំចូលការរាប់')+(months.length===1?' · '+mLbl(months[0]):'');
+  return GA.confirm(L3('確認後寫入以下 ','Write these ','សរសេរ ')+p.change.length+L3(' 項實盤數：',' physical counts:',' ចំនួន:')+'\n'+out.join('\n'),title).then(ok=>{
+    if(!ok){ GA.toast(L3('盤點未寫入','Stock count not written','មិនបានសរសេរ')); return false; }
+    p.change.forEach(l=>{
+      if(!invCounts[l.key]) invCounts[l.key]={};
+      invCounts[l.key][l.id]=l.count;
+      const r=invRecords[l.key][l.id]||{open:0};
+      updateInv(l.m,l.id,'open',r.open);   // 重算期末＋帶到下月期初（同手打實盤）
+      invDirtyMonths[l.m]=1;
+    });
+    if(months.length===1) invDisplayMonth=months[0];
+    saveState(); render();
+    GA.toast('✅ '+L3('已寫入實盤 ','Counts written: ','បានសរសេរ ')+p.change.length+L3(' 項，按「💾 儲存記錄」同步期末',', press 💾 Save to sync closing stock',''),'ok');
+    return true;
   });
 }
 /* 匯入收貨→併入收貨記錄（庫存以既有 addRecvRecord 邏輯處理，避免重複加帳）*/

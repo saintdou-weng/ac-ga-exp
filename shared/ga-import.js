@@ -54,8 +54,8 @@ var TYPES = {
   inventory: {
     module: 'procurement', icon: '🗃️',
     label: { zh: '品項／庫存', en: 'Item / Inventory', km: 'ទំនិញ / ស្តុក' },
-    nameHints: ['inventory', 'item list', '品項', '庫存', 'master', 'stock list'],
-    headHints: [['item', '品項', '品名'], ['unit', '單位', 'safety', '安全庫存', 'category', '分類']],
+    nameHints: ['inventory', 'item list', '品項', '庫存', 'master', 'stock list', '盤點', '實盤', 'stocktake', 'stock take', 'stock count', 'stockcount'],
+    headHints: [['item', '品項', '品名'], ['unit', '單位', 'safety', '安全庫存', 'category', '分類', '實盤', '盤點', 'stocktake', 'count']],
     approval: false
   },
   fuel_driver: {
@@ -171,6 +171,11 @@ SI.detect = function (ctx) {
       if (hit) { s += 2; why.push(L3('表頭含「' + grp[0] + '」', 'header contains "' + grp[0] + '"', 'ក្បាលតារាងមាន "' + grp[0] + '"')); }
     });
 
+    // 有獨立「實盤／盤點數」欄 → 盤點表（09.02），優先歸品項／庫存
+    if (t === 'inventory' && heads.some(function (h) { return FIELD_ALIASES.count.some(function (a) { return h === norm(a); }); })) {
+      s += 3; why.push(L3('表頭含實盤數', 'header has physical count', 'មានចំនួនរាប់'));
+    }
+
     if (CUSTOM[t] && CUSTOM[t].detect) {
       try {
         var cs = CUSTOM[t].detect(ctx);
@@ -228,7 +233,9 @@ var FIELD_ALIASES = {
   hours:     ['hour', 'hours', '時數', '小時', 'runhour', 'meter'],
   plate:     ['plate', '車牌', 'platno', 'vehicleno', 'carno', 'number'],
   driver:    ['driver', '司機', 'operator'],
-  type:      ['type', '類型', 'kind', 'inout', '收發']
+  type:      ['type', '類型', 'kind', 'inout', '收發'],
+  count:     ['count', '實盤', '實盤數', '盤點', '盤點數', '盤點數量', 'physicalcount', 'stockcount',
+              'stocktake', 'actualqty', 'actualcount', '實際數量', '實點數']
 };
 function mapHeaders(headers) {
   var map = {};
@@ -244,7 +251,8 @@ function mapHeaders(headers) {
     if (!h) return;
     Object.keys(FIELD_ALIASES).forEach(function (f) {
       if (map[f] !== undefined) return;
-      if (FIELD_ALIASES[f].some(function (a) { var n = norm(a); return n.length > 2 && h.indexOf(n) >= 0; })) map[f] = i;
+      // 'count' 只認整欄名，避免 account / discount 被誤判成盤點數
+      if (FIELD_ALIASES[f].some(function (a) { var n = norm(a); return n.length > 2 && n !== 'count' && h.indexOf(n) >= 0; })) map[f] = i;
     });
   });
   return map;
@@ -276,7 +284,7 @@ SI.parseLong = function (ctx, type) {
       var v = r[map[f]];
       if (v === undefined || v === null || v === '') return;
       if (f === 'date') rec.date = GA.excelDate(v);
-      else if (['qty', 'price', 'amount', 'liters', 'km', 'hours'].indexOf(f) >= 0) rec[f] = GA.num(v);
+      else if (['qty', 'price', 'amount', 'liters', 'km', 'hours', 'count'].indexOf(f) >= 0) rec[f] = GA.num(v);
       else rec[f] = String(v).trim();
     });
 
