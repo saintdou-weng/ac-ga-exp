@@ -403,11 +403,11 @@
         card.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:6px;padding:8px 0;border-bottom:1px solid #9caab0';
         card.innerHTML=options.fields.filter(f=>!f.hidden).map(f=>{
           const value=row[f.key]??'',list=f.list?.()||[];
-          const unsure=(row._uncertain||[]).includes(f.key);
+          const unsure=(row._uncertain||[]).includes(f.key),hint=unsure&&row._hints&&row._hints[f.key]?'<small data-hint style="display:block;color:#b91c1c;line-height:1.25">⚠ '+esc(row._hints[f.key])+'</small>':'';
           const attr=' data-field="'+esc(f.key)+'" style="display:block;width:100%;box-sizing:border-box;font:inherit'+(unsure?';outline:2px solid #dc2626;outline-offset:1px':'')+'"'+(unsure?' data-uncertain="1" title="'+esc(L('請確認','Please check','សូមពិនិត្យ'))+'"':'');
-          if(f.options)return '<label>'+esc(f.label)+'<select'+attr+'>'+[['','—'],...f.options].map(([v,label])=>'<option value="'+esc(v)+'" '+(v===value?'selected':'')+'>'+esc(label)+'</option>').join('')+'</select></label>';
+          if(f.options)return '<label>'+esc(f.label)+'<select'+attr+'>'+[['','—'],...f.options].map(([v,label])=>'<option value="'+esc(v)+'" '+(v===value?'selected':'')+'>'+esc(label)+'</option>').join('')+'</select>'+hint+'</label>';
           const id='vrt-scan-'+f.key;
-          return '<label>'+esc(f.label)+'<input type="'+esc(f.type||'text')+'"'+attr+(f.type==='number'?' step="any"':f.type==='time'&&f.preserveSeconds?' step="1"':'')+(list.length?' list="'+esc(id)+'"':'')+' value="'+esc(value)+'"></label>';
+          return '<label>'+esc(f.label)+'<input type="'+esc(f.type||'text')+'"'+attr+(f.type==='number'?' step="any"':f.type==='time'&&f.preserveSeconds?' step="1"':'')+(list.length?' list="'+esc(id)+'"':'')+' value="'+esc(value)+'">'+hint+'</label>';
         }).join('')+'<button type="button" data-remove>'+esc(L('刪除此列','Remove row','លុបជួរនេះ'))+'</button>';
         section.querySelector('[data-rows]').append(card);
       }
@@ -423,7 +423,7 @@
         (rows.length?rows:[options.blank?.()||{}]).forEach(row=>addRow(section,row));
         return section;
       });
-      host.oninput=e=>{const el=e.target.closest('[data-uncertain]');if(el){el.style.outline='';el.removeAttribute('data-uncertain');}};
+      host.oninput=e=>{const el=e.target.closest('[data-uncertain]');if(el){el.style.outline='';el.removeAttribute('data-uncertain');el.parentElement?.querySelector('[data-hint]')?.remove();}};
       host.onclick=e=>{
         if(e.target.closest('[data-remove]'))e.target.closest('[data-row]').remove();
         if(e.target.closest('[data-add]')){
@@ -441,22 +441,31 @@
           status.textContent=L('還有 '+pending.length+' 個紅框欄位沒改過，請再核對一次；確定無誤再按一次儲存。',pending.length+' outlined fields were not changed. Check them, then press save again.','នៅមានវាល '+pending.length+' ដែលមិនទាន់ពិនិត្យ។ ចុចរក្សាទុកម្តងទៀត។');
           return;
         }
-        const batch=[];
+        const batch=[],held=[],cards=[];
         for(const section of sections){
           for(const card of section.querySelectorAll('[data-row]')){
             const draft=Object.fromEntries([...card.querySelectorAll('[data-field]')].map(el=>[el.dataset.field,el.value.trim()]));
             if(options.hasData?!options.hasData(draft):!(options.identities||[]).some(k=>draft[k])&&!(options.detailKeys||[]).some(k=>draft[k]))continue;
             const row=options.normalize(draft);
             if(!options.valid(row)){
-              card.style.outline='2px solid #b45309';card.scrollIntoView({block:'center'});
+              card.style.outline='2px solid #b45309';
+              /* partialSave: correct rows are saved now; rows that need checking stay here (12/15 Paul). */
+              if(options.partialSave){held.push(card);continue;}
+              card.scrollIntoView({block:'center'});
               status.textContent=options.invalid;return;
             }
-            batch.push({row,page:pages[+section.dataset.page]});
+            card.style.outline='';
+            batch.push({row,page:pages[+section.dataset.page]});cards.push(card);
           }
         }
-        if(!batch.length){status.textContent=options.invalid;return;}
+        if(!batch.length){if(held[0])held[0].scrollIntoView({block:'center'});status.textContent=options.invalid;return;}
         save.disabled=true;
-        try{await options.commit(batch,file.name);dialog.close();}
+        try{
+          await options.commit(batch,file.name);
+          if(!held.length){dialog.close();return;}
+          cards.forEach(c=>c.remove());unsureAcked=false;save.disabled=false;held[0].scrollIntoView({block:'center'});
+          status.textContent=L('已儲存 '+batch.length+' 列；還有 '+held.length+' 列（橘框）要核對後再儲存，或刪除。','Saved '+batch.length+' row(s); '+held.length+' row(s) outlined in orange still need checking before saving, or remove them.','បានរក្សាទុក '+batch.length+' ជួរ; នៅសល់ '+held.length+' ជួរត្រូវពិនិត្យ។')+' '+options.invalid;
+        }
         catch(e){status.textContent=e.message;save.disabled=false;}
       };
     }catch(e){status.textContent=e.message||String(e);}
