@@ -7,7 +7,7 @@
 (function(g){
 'use strict';
 if(g.GAUsage)return;
-var VER='1.2';
+var VER='1.3';
 var CLOUD='https://script.google.com/macros/s/AKfycbyxBN_t2AfxTPQ3AYdt7Jxl3pNiJV17H1T0pub4SR8GBgDH47WnDn9JF556KSxUiIU-/exec';
 var BASE=(function(){var s=document.currentScript||document.querySelector('script[src*="ga-usage.js"]');var u=s&&s.src||'';return u?u.replace(/[^\/]*$/,''):'shared/'})();
 var SEED_AT='2026-01-01T00:00:00.000Z',SEED_AT2='2026-01-02T00:00:00.000Z';
@@ -56,6 +56,7 @@ function arr(v){if(v&&v.value!==undefined&&!Array.isArray(v))v=v.value;if(typeof
 function loadScript(src,test){return new Promise(function(res,rej){if(test())return res();var s=document.createElement('script');s.src=src;s.onload=function(){test()?res():rej(new Error('load '+src))};s.onerror=function(){rej(new Error('load '+src))};document.head.appendChild(s)})}
 var syncLoad=null;function needSync(){if(g.GASmartSync)return Promise.resolve();return syncLoad||(syncLoad=loadScript(BASE+'ga-smart-sync.js?v=3.9.31',function(){return !!g.GASmartSync}))}
 var xlLoad=null;function needXL(){if(g.XLSX)return Promise.resolve();return xlLoad||(xlLoad=loadScript(BASE+'xlsx.full.min.js',function(){return !!g.XLSX}))}
+var meterLoad=null;function needMeter(){if(g.GAMeter)return Promise.resolve();return meterLoad||(meterLoad=loadScript(BASE+'ga-meter-v1.js?v=20261216',function(){return !!g.GAMeter}).catch(function(e){meterLoad=null;throw e}))}
 var scanLoad=null;
 function needScan(){return g.VRTLogScan?Promise.resolve(g.VRTLogScan):(scanLoad||(scanLoad=loadScript(BASE+'vrt-log-scan.js?v=20261213.t180',function(){return !!g.VRTLogScan}).then(function(){return g.VRTLogScan}).catch(function(e){scanLoad=null;throw e})))}
 
@@ -269,7 +270,7 @@ function mount(el,opt){opt=opt||{};
  var TABS=opt.tabs||['fk','gen','chk','set'];
  var S={tab:opt.tab&&TABS.indexOf(opt.tab)>=0?opt.tab:TABS[0],month:(opt.date||ymd()).slice(0,7),ready:false,day:opt.date||ymd(),period:opt.period||(opt.operatingLog?'day':'month'),unitFilter:'',personFilter:'',reasonFilter:'',limit:80,lastUse:{}};
  try{var sv=localStorage.getItem('gu_tab');if(!opt.tab&&sv&&TABS.indexOf(sv)>=0)S.tab=sv}catch(e){}
- var TAB_LBL={pass:function(){return '🪪 '+t('證件參考','Passes','ប័ណ្ណ')},fk:function(){return '🚜 '+t('叉車使用','Forklift use','ការប្រើឡានស្ទូច')},gen:function(){return '⚡ '+t('發電機運轉','Generator runs','ម៉ាស៊ីនភ្លើង')},chk:function(){return '⛽ '+t('柴油核對','Diesel check','ផ្ទៀងផ្ទាត់ប្រេង')},set:function(){return '⚙️ '+t('機台・耗油','Units & rates','គ្រឿង និងអត្រា')}};
+ var TAB_LBL={pass:function(){return '🪪 '+t('證件參考','Passes','ប័ណ្ណ')},fk:function(){return '🚜 '+t('叉車使用','Forklift use','ការប្រើឡានស្ទូច')},gen:function(){return '⚡ '+t('發電機運轉','Generator runs','ម៉ាស៊ីនភ្លើង')},chk:function(){return '⛽ '+t('柴油核對','Diesel check','ផ្ទៀងផ្ទាត់ប្រេង')},set:function(){return '⚙️ '+t('機台・耗油','Units & rates','គ្រឿង និងអត្រា')},mtr:function(){return g.GAMeter?g.GAMeter.label():'⏲ '+t('水電錶','Meters','កុងទ័រ')}};
  el.classList.add('gu');
  el.innerHTML='<div class="gu-nav"></div><div class="gu-st"></div><div class="gu-body"><div class="gu-e">'+t('載入中…','Loading…','កំពុងផ្ទុក…')+'</div></div>';
  var nav=el.querySelector('.gu-nav'),body=el.querySelector('.gu-body'),stEl=el.querySelector('.gu-st');
@@ -292,7 +293,9 @@ function mount(el,opt){opt=opt||{};
   S.limit=80;render();
  });
  var ACT={};
- function render(){if(!S.ready)return;({pass:renderPass,fk:function(){renderUse('fk')},gen:function(){renderUse('gen')},chk:renderCheck,set:renderSet})[S.tab]()}
+ function render(){if(!S.ready)return;({pass:renderPass,fk:function(){renderUse('fk')},gen:function(){renderUse('gen')},chk:renderCheck,set:renderSet,mtr:renderMeter})[S.tab]()}
+ /* ───── 水電錶讀數（shared/ga-meter-v1.js，同一個資料倉） ───── */
+ function renderMeter(){if(g.GAMeter){g.GAMeter.render(body,{});return}body.innerHTML='<div class="gu-e">'+t('載入中…','Loading…','កំពុងផ្ទុក…')+'</div>';needMeter().then(function(){if(S.tab==='mtr')g.GAMeter.render(body,{})}).catch(function(e){body.innerHTML='<div class="gu-warn">⚠ '+esc(e&&e.message||e)+'</div>'})}
  USE.onChange=PASS.onChange=function(){render()};
 
  /* ───── 使用紀錄（叉車／發電機） ───── */
@@ -795,5 +798,5 @@ async function readGeneratorRuns(options){
   const snapshot=await idbGet(USE.key);
   return (snapshot?.rows||[]).filter(powerRun).map(r=>({...r,kind:'gen'}));
 }
-g.GAUsage={VER:VER,mount:mount,readGeneratorRuns:readGeneratorRuns,_:{USE:USE,PASS:PASS,EXT:EXT,buildCheck:buildCheck,gather:gather,suggestRate:suggestRate,loadExt:loadExt,unitKey:unitKey,plateKey:plateKey,hoursOf:hoursOf,fkUse:fkUse,genUse:genUse,readExt:readExt}};
+g.GAUsage={VER:VER,mount:mount,readGeneratorRuns:readGeneratorRuns,_:{USE:USE,PASS:PASS,EXT:EXT,sheet:sheet,toast:toast,formHtml:formHtml,readForm:readForm,shrink:shrink,pickFiles:pickFiles,needScan:needScan,needXL:needXL,buildCheck:buildCheck,gather:gather,suggestRate:suggestRate,loadExt:loadExt,unitKey:unitKey,plateKey:plateKey,hoursOf:hoursOf,fkUse:fkUse,genUse:genUse,readExt:readExt}};
 })(window);
