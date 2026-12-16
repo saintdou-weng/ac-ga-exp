@@ -338,8 +338,19 @@ SI.fingerprintOf = function (type, r) {
 var PHOTO_COLS = [
   ['date', 'Date'], ['item', 'Item'], ['spec', 'Spec'], ['qty', 'Qty'], ['unit', 'Unit'], ['price', 'Unit Price'],
   ['amount', 'Amount'], ['dept', 'Dept'], ['applicant', 'Applicant'], ['supplier', 'Supplier'],
-  ['location', 'Location'], ['issue', 'Problem'], ['remarks', 'Remarks'], ['poNo', 'PO No'], ['repairNo', 'Repair No']
+  ['location', 'Location'], ['issue', 'Problem'], ['remarks', 'Remarks'], ['poNo', 'PO No'], ['repairNo', 'Repair No'],
+  ['inout', 'In/Out']
 ];
+/* 12/16 B4：收貨單／領用單照片 → 'Receiving photo' 工作表（In/Out 欄＝Receive / Issue），
+   走既有 receiving 類型與收發頁的匯入（收發頁自己去重、記庫存）。不讀簽名、驗收人。 */
+var RECV_COLS = ['date', 'item', 'spec', 'inout', 'qty', 'unit', 'dept', 'applicant', 'supplier', 'remarks'];
+function photoInOut(v) {
+  var t = String(v == null ? '' : v).trim().toLowerCase();
+  if (!t) return '';
+  if (/issue|out|領|出|發|ចេញ/.test(t)) return 'Issue';
+  if (/receiv|in\b|^in|收|入|ទទួល/.test(t)) return 'Receive';
+  return '';
+}
 function isPhotoFile(f) { return /^image\//.test(f && f.type || '') || /\.(jpe?g|png|heic|webp|pdf)$/i.test(String(f && f.name || '')) || (f && f.type) === 'application/pdf'; }
 function loadScan() {
   if (window.VRTLogScan) return Promise.resolve(window.VRTLogScan);
@@ -354,12 +365,13 @@ function loadScan() {
 SI.readPhoto = function (file) {
   return loadScan().then(function (S) {
     var fields = PHOTO_COLS.map(function (c) {
+      if (c[0] === 'inout') return { key: 'inout', label: 'In/Out', type: 'text', alias: ['In/Out', 'Receive/Issue', '收/發', '收貨/領用', 'IN', 'OUT'] };
       return { key: c[0], label: c[1], type: c[0] === 'date' ? 'date' : ['qty', 'price', 'amount'].indexOf(c[0]) >= 0 ? 'number' : 'text', alias: [c[1]] };
     });
     return S.read(file, {
-      fields: fields, smartModule: 'generic', title: 'GA repair or purchase form', dateOptional: true,
+      fields: fields, smartModule: 'generic', title: 'GA repair, purchase or receiving / issue form', dateOptional: true,
       identities: ['item', 'issue'], detailKeys: ['qty', 'location'],
-      smartHint: 'General Affairs form: repair request (problem, location) or purchase / temporary purchase (item, quantity, unit, price). One row per item or problem. Copy text exactly, including Khmer. Leave a field empty if it is not on the form.'
+      smartHint: 'General Affairs form: repair request (problem, location) or purchase / temporary purchase (item, quantity, unit, price), or a store receiving / issue slip. In/Out: Receive for goods received into store (收貨, 入庫), Issue for goods handed out (領用, 出庫); leave In/Out empty on repair and purchase forms. One row per item or problem. Do not read signatures or names of checkers. Copy text exactly, including Khmer. Leave a field empty if it is not on the form.'
     });
   }).then(function (pages) {
     var rows = [].concat.apply([], pages.map(function (p) { return p.rows || []; }));
@@ -376,8 +388,15 @@ SI.readPhoto = function (file) {
       XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), name);
     }
     var has = function (r, k) { return String(r[k] == null ? '' : r[k]).trim() !== ''; };
+    var recv = rows.filter(function (r) { return has(r, 'item') && !has(r, 'issue') && photoInOut(r.inout); });
+    if (recv.length) {
+      var heads = { date: 'Date', item: 'Item', spec: 'Spec', inout: 'In/Out', qty: 'Qty', unit: 'Unit', dept: 'Dept', applicant: 'Applicant', supplier: 'Supplier', remarks: 'Remarks' };
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([RECV_COLS.map(function (k) { return heads[k]; })].concat(recv.map(function (r) {
+        return RECV_COLS.map(function (k) { return k === 'inout' ? photoInOut(r.inout) : (r[k] == null ? '' : r[k]); });
+      }))), 'Receiving photo');
+    }
     add('Repair photo', rows.filter(function (r) { return has(r, 'issue'); }));
-    add('Items photo', rows.filter(function (r) { return !has(r, 'issue') && has(r, 'item'); }));
+    add('Items photo', rows.filter(function (r) { return !has(r, 'issue') && has(r, 'item') && recv.indexOf(r) < 0; }));
     if (!wb.SheetNames.length) throw new Error(L3('照片沒有讀到品項或故障內容', 'No item or problem was read from the photo', 'មិនបានអានទំនិញ ឬបញ្ហា'));
     wb._fromPhoto = true;
     return wb;
