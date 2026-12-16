@@ -175,7 +175,7 @@ window.facRedraw=function(){kpis();draw();};
 <script src="shared/vrt-photo-panel-v1.js?v=20261210.3"></script>
 <script src="shared/ga-register.js?v=20261210.2"></script>
 <script src="shared/vrt-log-scan.js?v=20261213.t180" defer></script>
-<script src="shared/ga-usage.js?v=20261212.a16"></script>
+<script src="shared/ga-usage.js?v=20261216.m1"></script>
 <script>
 (function(){
 var BASE='https://saintdou-weng.github.io/ac-ga-exp/facility.html';
@@ -222,7 +222,7 @@ applyLang();
 var q0=new URLSearchParams(location.search);
 function show(k){document.querySelectorAll('#ftabs button').forEach(function(b){b.classList.toggle('on',b.dataset.f===k)});document.querySelectorAll('.fpane').forEach(function(p){p.classList.toggle('on',p.id==='fp-'+k)});
  if(REG[k]&&!M[k])M[k]=GAReg.mount(document.getElementById('reg-'+k),REG[k]);
- if(k==='use'&&!M.use&&window.GAUsage)M.use=GAUsage.mount(document.getElementById('use-root'),{tabs:['gen','fk','chk','set'],tab:q0.get('use')||'',facilityLink:'facility.html'});
+ if(k==='use'&&!M.use&&window.GAUsage)M.use=GAUsage.mount(document.getElementById('use-root'),{tabs:['gen','fk','mtr','chk','set'],tab:q0.get('use')||'',facilityLink:'facility.html'});
  try{history.replaceState(null,'',location.pathname+(k==='gen'?'':'?tab='+k))}catch(e){}return M[k]}
 document.getElementById('ftabs').addEventListener('click',function(e){var b=e.target.closest('[data-f]');if(b)show(b.dataset.f)});
 var q=new URLSearchParams(location.search),code=(q.get('reg')||'').toUpperCase(),tab=q.get('tab');
