@@ -380,7 +380,8 @@
   }
 
   async function open(options,capture) {
-    const L=options.L, file=await pick(capture,options.accept);
+    /* options.file：已經選好的檔（智慧匯入中心丟進來的照片／PDF）直接用，不再叫出選檔視窗（非點擊當下開選檔會被瀏覽器擋住，整個流程卡住）。 */
+    const L=options.L, file=options.file instanceof Blob&&options.file.size?options.file:await pick(capture,options.accept);
     if(!file)return;
     if(options.onFile&&await options.onFile(file))return;
     const dialog=document.createElement('dialog');
