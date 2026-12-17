@@ -148,7 +148,7 @@
   const ffCss = '.vrt-ff-bar{grid-column:1/-1;display:flex;align-items:center;gap:8px;width:100%;box-sizing:border-box;min-height:36px;padding:6px 10px;margin:0 0 4px;border:1px solid #cbd5e1;border-radius:8px;background:#f8fafc;color:#0f172a;font:inherit;font-size:12px;text-align:left;cursor:pointer;touch-action:manipulation}' +
     '.vrt-ff-bar b{white-space:nowrap}.vrt-ff-bar .vrt-ff-sum{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#475569}.vrt-ff-bar .vrt-ff-sum.on{color:#065f46;font-weight:600}' +
     '.vrt-ff-bar .vrt-ff-act{white-space:nowrap;color:#0f766e;font-weight:600}.vrt-ff-bar:focus-visible{outline:2px solid #0f766e;outline-offset:2px}' +
-    '.vrt-ff-closed>:not(.vrt-ff-bar){display:none!important}.vrt-ff-closed{padding-bottom:0!important;min-height:0!important}.vrt-ff-closed>.vrt-ff-bar{margin:0}';
+    '.vrt-ff-closed>:not(.vrt-ff-bar):not([data-vrt-ff-keep]){display:none!important}.vrt-ff-closed>[data-vrt-ff-keep]{margin-top:4px}.vrt-ff-closed{padding-bottom:0!important;min-height:0!important}.vrt-ff-closed>.vrt-ff-bar{margin:0}';
   const isPhone = () => !!(g.matchMedia && g.matchMedia('(max-width:760px)').matches);
   function ffRead(k) { try { const v = localStorage.getItem(FF_KEY + k); return v == null ? null : v === '1'; } catch (e) { return null; } }
   function ffSave(k, closed) { try { localStorage.setItem(FF_KEY + k, closed ? '1' : '0'); } catch (e) {} }
@@ -157,7 +157,35 @@
     const t = (sp && sp.textContent) || sel.getAttribute('data-label') || sel.getAttribute('aria-label') || (sel.options[0] && sel.options[0].value === '' ? sel.options[0].textContent : '') || '';
     return t.replace(/全部\s*\/?\s*|\bAll\b/gi, '').replace(/\s+/g, ' ').trim();
   }
+  /* 單選下拉、勾選框式的分類（PSJHR、PSJGAS 用的那種）也算篩選；只用在頁面自己標了 data-vrt-filter-fold 的區塊。 */
+  function ffCount(panel) {
+    let n = 0;
+    panel.querySelectorAll('select').forEach(s => { if (!s.closest('[data-vrt-ff-keep]')) n++; });
+    panel.querySelectorAll('details:not(.vrt-mf)').forEach(dt => { if (dt.querySelector('input[type=checkbox],input[type=radio]')) n++; });
+    return n;
+  }
+  function ffClean(t) { return String(t || '').replace(/[:：·]\s*(全部|ALL|All|ទាំងអស់)?\s*[\d,]*\s*$/, '').replace(/\s+/g, ' ').trim(); }
+  function ffSummaryWide(panel) {
+    const parts = [];
+    panel.querySelectorAll('select').forEach(sel => {
+      if (sel.closest('[data-vrt-ff-keep]')) return;
+      const ch = Array.from(sel.selectedOptions || []).filter(o => o.value !== '');
+      if (!ch.length) return;
+      const first = sel.options[0] && sel.options[0].value === '' ? sel.options[0].textContent : '';
+      const nm = sel.multiple ? ffName(sel).split(' / ')[0] : ffClean(first || sel.getAttribute('aria-label') || '');
+      parts.push((nm ? nm + '：' : '') + (ch.length <= 2 ? ch.map(o => o.textContent.trim()).join('、') : ch.length + ' ' + T('項', 'items', 'ធាតុ')));
+    });
+    panel.querySelectorAll('details:not(.vrt-mf)').forEach(dt => {
+      const on = Array.from(dt.querySelectorAll('input[type=checkbox]:checked,input[type=radio]:checked'));
+      if (!on.length) return;
+      const sm = dt.querySelector('summary'), nm = ffClean(sm ? sm.textContent : '');
+      const txt = i => ((i.closest('label') || {}).textContent || i.value || '').replace(/\s*·\s*\d[\d,]*\s*$/, '').replace(/\s*\(\d[\d,]*\)\s*$/, '').trim();
+      parts.push((nm ? nm + '：' : '') + (on.length <= 2 ? on.map(txt).join('、') : on.length + ' ' + T('項', 'items', 'ធាតុ')));
+    });
+    return parts;
+  }
   function ffSummary(panel) {
+    if (panel.hasAttribute('data-vrt-filter-fold')) return ffSummaryWide(panel);
     const parts = [];
     panel.querySelectorAll('select[multiple]').forEach(sel => {
       const ch = Array.from(sel.selectedOptions || []).filter(o => o.value !== '');
@@ -190,9 +218,15 @@
       if (p.querySelector('table,canvas,.kpi,.kpis,.kpi-strip,.card')) return;
       panels.add(p);
     });
+    d.querySelectorAll('[data-vrt-filter-fold]').forEach(p => {
+      if (p.querySelector('table,canvas')) return;
+      if (ffCount(p) < 3) { if (p._vrtFfBar) { p._vrtFfBar.remove(); p.classList.remove('vrt-ff-closed'); } return; }
+      p.querySelectorAll(':scope>input:not([type]),:scope>input[type=text],:scope>input[type=search]').forEach(i => i.setAttribute('data-vrt-ff-keep', ''));
+      panels.add(p);
+    });
     panels.forEach(panel => {
       if (!panel._vrtFfKey) {
-        const own = panel.id || panel.getAttribute('data-vrt-filter-fold') || '';
+        const own = panel.getAttribute('data-vrt-filter-fold') || panel.id || '';
         const host = panel.parentElement && panel.parentElement.closest('[id]'), cls = Array.from(panel.classList).filter(c => !/^vrt-ff/.test(c)).join('.');
         const same = Array.from((host || d).querySelectorAll(panel.tagName + (cls ? '.' + cls.split('.').map(c => (g.CSS && CSS.escape ? CSS.escape(c) : c)).join('.') : ''))).indexOf(panel);
         panel._vrtFfKey = location.pathname + '|' + (own || ((host && host.id) || 'root') + ':' + cls + ':' + Math.max(0, same));
