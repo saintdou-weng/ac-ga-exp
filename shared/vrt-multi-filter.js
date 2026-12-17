@@ -140,5 +140,85 @@
     options.forEach(o => { const [v, t] = Array.isArray(o) ? o : [o, o]; const el = new Option(t, v); el.selected = cur.has(String(v)); sel.append(el); });
     if (sel._vrtMfRepaint) sel._vrtMfRepaint();
   }
-  g.VRTMulti = {enhance, auto, values, refill};
+  /* 2026-12-18 篩選面板可展開／收起（Paul：多篩選的要可以展開收起）。
+     一個區塊裡有 3 個以上多選篩選 → 在區塊最上面加一條「篩選」列，點一下收起／展開。
+     收起時這條列直接寫出目前選了什麼（沒選就寫「全部」）。每頁、每個區塊各自記住開或關。
+     只是顯示偏好：不改任何篩選值、不寫任何資料。區塊裡有表格／圖表的不動（避免把內容一起藏掉）。 */
+  const FF_KEY = 'vrt_filter_fold_v1:';
+  const ffCss = '.vrt-ff-bar{grid-column:1/-1;display:flex;align-items:center;gap:8px;width:100%;box-sizing:border-box;min-height:36px;padding:6px 10px;margin:0 0 4px;border:1px solid #cbd5e1;border-radius:8px;background:#f8fafc;color:#0f172a;font:inherit;font-size:12px;text-align:left;cursor:pointer;touch-action:manipulation}' +
+    '.vrt-ff-bar b{white-space:nowrap}.vrt-ff-bar .vrt-ff-sum{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#475569}.vrt-ff-bar .vrt-ff-sum.on{color:#065f46;font-weight:600}' +
+    '.vrt-ff-bar .vrt-ff-act{white-space:nowrap;color:#0f766e;font-weight:600}.vrt-ff-bar:focus-visible{outline:2px solid #0f766e;outline-offset:2px}' +
+    '.vrt-ff-closed>:not(.vrt-ff-bar){display:none!important}.vrt-ff-closed{padding-bottom:0!important;min-height:0!important}.vrt-ff-closed>.vrt-ff-bar{margin:0}';
+  const isPhone = () => !!(g.matchMedia && g.matchMedia('(max-width:760px)').matches);
+  function ffRead(k) { try { const v = localStorage.getItem(FF_KEY + k); return v == null ? null : v === '1'; } catch (e) { return null; } }
+  function ffSave(k, closed) { try { localStorage.setItem(FF_KEY + k, closed ? '1' : '0'); } catch (e) {} }
+  function ffName(sel) {
+    const lab = sel.closest('label'); const sp = lab && lab.querySelector('span');
+    const t = (sp && sp.textContent) || sel.getAttribute('data-label') || sel.getAttribute('aria-label') || (sel.options[0] && sel.options[0].value === '' ? sel.options[0].textContent : '') || '';
+    return t.replace(/全部\s*\/?\s*|\bAll\b/gi, '').replace(/\s+/g, ' ').trim();
+  }
+  function ffSummary(panel) {
+    const parts = [];
+    panel.querySelectorAll('select[multiple]').forEach(sel => {
+      const ch = Array.from(sel.selectedOptions || []).filter(o => o.value !== '');
+      if (!ch.length) return;
+      const nm = ffName(sel).split(' / ')[0];
+      parts.push((nm ? nm + '：' : '') + (ch.length <= 2 ? ch.map(o => o.textContent.trim()).join('、') : ch.length + ' ' + T('項', 'items', 'ធាតុ')));
+    });
+    return parts;
+  }
+  function ffPaint(panel) {
+    const bar = panel._vrtFfBar; if (!bar) return;
+    const closed = panel.classList.contains('vrt-ff-closed'), parts = ffSummary(panel);
+    bar.setAttribute('aria-expanded', String(!closed));
+    bar.innerHTML = '<b>' + (closed ? '▸' : '▾') + ' 🔎 ' + esc(T('篩選', 'Filters', 'តម្រង')) + (parts.length ? ' (' + parts.length + ')' : '') + '</b>' +
+      '<span class="vrt-ff-sum' + (parts.length ? ' on' : '') + '">' + esc(parts.length ? parts.join(' · ') : T('全部（未篩選）', 'All (no filter)', 'ទាំងអស់')) + '</span>' +
+      '<span class="vrt-ff-act">' + esc(closed ? T('展開', 'Expand', 'បើក') : T('收起', 'Collapse', 'បិទ')) + '</span>';
+  }
+  let ffQueued = false;
+  function ffScan() {
+    ffQueued = false;
+    const boxes = Array.from(d.querySelectorAll('details.vrt-mf'));
+    const panels = new Set();
+    boxes.forEach(b => {
+      let p = b.parentElement;
+      while (p && p !== d.body) {
+        if (p.querySelectorAll('details.vrt-mf').length >= 3) break;
+        p = p.parentElement;
+      }
+      if (!p || p === d.body || p.matches('main,#main,#app,#page,.sec,section,dialog,[role=dialog],[data-vrt-no-filter-fold]')) return;
+      if (p.querySelector('table,canvas,.kpi,.kpis,.kpi-strip,.card')) return;
+      panels.add(p);
+    });
+    panels.forEach(panel => {
+      if (!panel._vrtFfKey) {
+        const own = panel.id || panel.getAttribute('data-vrt-filter-fold') || '';
+        const host = panel.parentElement && panel.parentElement.closest('[id]'), cls = Array.from(panel.classList).filter(c => !/^vrt-ff/.test(c)).join('.');
+        const same = Array.from((host || d).querySelectorAll(panel.tagName + (cls ? '.' + cls.split('.').map(c => (g.CSS && CSS.escape ? CSS.escape(c) : c)).join('.') : ''))).indexOf(panel);
+        panel._vrtFfKey = location.pathname + '|' + (own || ((host && host.id) || 'root') + ':' + cls + ':' + Math.max(0, same));
+        const saved = ffRead(panel._vrtFfKey);
+        panel.classList.toggle('vrt-ff-closed', saved == null ? isPhone() : saved);
+        panel.addEventListener('change', () => ffPaint(panel));
+      }
+      let bar = panel._vrtFfBar;
+      if (!bar || bar.parentElement !== panel || panel.firstElementChild !== bar) {
+        if (!bar) {
+          bar = d.createElement('button'); bar.type = 'button'; bar.className = 'vrt-ff-bar';
+          bar.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); const c = !panel.classList.contains('vrt-ff-closed'); panel.classList.toggle('vrt-ff-closed', c); ffSave(panel._vrtFfKey, c); ffPaint(panel); });
+          panel._vrtFfBar = bar;
+        }
+        panel.prepend(bar);
+      }
+      ffPaint(panel);
+    });
+  }
+  function ffSchedule() { if (ffQueued) return; ffQueued = true; (g.requestAnimationFrame || setTimeout)(ffScan); }
+  function ffBoot() {
+    if (!d.getElementById('vrt-ff-css')) { const s = d.createElement('style'); s.id = 'vrt-ff-css'; s.textContent = ffCss; d.head.append(s); }
+    new MutationObserver(ms => { if (ms.some(m => !(m.target.closest && m.target.closest('.vrt-ff-bar')) && Array.from(m.addedNodes).some(n => n.nodeType === 1 && !(n.classList && n.classList.contains('vrt-ff-bar'))))) ffSchedule(); }).observe(d.body, {childList: true, subtree: true});
+    d.addEventListener('change', ffSchedule, true);
+    ffSchedule();
+  }
+  if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', ffBoot, {once: true}); else ffBoot();
+  g.VRTMulti = {enhance, auto, values, refill, foldPanels: ffSchedule};
 })(typeof window !== 'undefined' ? window : globalThis);
