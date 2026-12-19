@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html data-gas-layout-platform="expense" data-gas-compact-dock data-vrt-local-menu-order lang="zh-TW">
+<html data-gas-layout-platform="expense" data-ga-compact-presentation="module" data-gas-compact-dock data-vrt-local-menu-order lang="zh-TW">
 <head>
 <script src="https://saintdou-weng.github.io/ac-admin/shared/vrt-local-menu-order-v1.js?v=20261219.2" defer></script>
 <meta charset="UTF-8">
@@ -269,6 +269,7 @@ global.__GA_EXP_UTILITY_DIRECT__=directUtility;
 </head>
 <body>
 <div id="ga-header"></div>
+<div id="ga-utilities" role="group" aria-label="頁面工具 · Page utilities" data-noswipe data-fx="off" data-vt="off"></div>
 <div class="exp-wrap">
   <div id="exp-period"></div>
   <div class="exp-note" id="exp-source-note"></div>
@@ -1433,6 +1434,7 @@ if(ok&&window.GAAutoSync){GAAutoSync.install({key:'expense',pull:expCloudDownloa
 <script>
 (function(){'use strict';const b=document.getElementById('vrtCostReconExport'),t=document.getElementById('vrtCostReconStatus');if(!b)return;b.onclick=function(){try{if(typeof EXP_STORAGE_READY!=='undefined'&&(!EXP_STORAGE_READY||EXP_STORAGE_FAILED))throw Error('費用資料尚未就緒或本機保存異常');if(typeof allSourceRows!=='function'||typeof expLegacy!=='function')throw Error('費用資料未就緒');const months={},rows=allSourceRows().concat(expLegacy());let excluded=0,used=0;for(const r of rows){if(!r||r.deleted)continue;const m=String(r.date||'').slice(0,7),cat=r.expenseCategory||'other';if(!/^\d{4}-\d{2}$/.test(m)||!/^[a-z_]+$/.test(cat))continue;const raw=r.amount;if(raw==null||raw===''||!Number.isFinite(Number(raw))||(Number(raw)===0&&Number(r.estAmount)!==0)){excluded++;continue}const a=Number(raw),c=months[m]||(months[m]={}),x=c[cat]||(c[cat]={amount:0,count:0});x.amount=Math.round((x.amount+a)*100)/100;x.count++;used++}if(!used)throw Error('未取得可用帳列金額，保留之前快照');localStorage.setItem('vrt_cost_recon_ga_v1',JSON.stringify({updatedAt:new Date().toISOString(),months,used,excluded,source:'GAS Expense canonical deduped local candidates'}));t.textContent='已更新 '+used+' 筆候選，排除 '+excluded+' 筆缺金額／估算；只保存月彙總。';window.open('https://saintdou-weng.github.io/ac-admin/apps/admin/cost_reconciliation.html','_blank','noopener')}catch(e){t.textContent='未更新：'+e.message}}})();
 </script>
-<script src="vrt-gas-layout-v1.js?v=20261219.1" defer></script>
+<script src="vrt-gas-layout-v1.js?v=20261220.1" defer></script>
+<script src="shared/ga-compact-presentation-v1.js?v=20261220.2" defer></script>
 </body>
 </html>

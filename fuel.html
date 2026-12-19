@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html data-gas-layout-platform="expense" data-gas-compact-dock data-vrt-local-menu-order data-vrt-group-fold lang="zh-TW">
+<html data-gas-layout-platform="expense" data-ga-compact-presentation="module" data-gas-compact-dock data-vrt-local-menu-order data-vrt-group-fold lang="zh-TW">
 <head>
 <script src="https://saintdou-weng.github.io/ac-admin/shared/vrt-local-menu-order-v1.js?v=20261219.2" defer></script>
 <script src="https://saintdou-weng.github.io/ac-admin/shared/vrt-group-fold-v1.js?v=20261219.1" defer></script>
@@ -138,6 +138,7 @@ if(typeof GA==="undefined"){document.write('<scr'+'ipt src="https://saintdou-wen
 </div>
 
 <!-- TABS -->
+<div id="ga-utilities" role="group" aria-label="頁面工具 · Page utilities" data-noswipe data-fx="off" data-vt="off"></div>
 <div class="tabs" id="tabBar" data-vrt-menu-order="fuel-tabs">
 <div class="tab on" data-tab="upload" onclick="goTab('upload',this)" role="tab" tabindex="0" data-vrt-menu-key="upload" data-vrt-menu-fixed>📥 <span class="tl" data-k="tUpload">匯入資料</span></div>
 <div class="tab" data-tab="daily" onclick="goTab('daily',this)" role="tab" tabindex="0" data-vrt-menu-key="daily">📊 <span class="tl" data-k="tDaily">每日報告</span></div>
@@ -254,8 +255,8 @@ if(typeof GA==="undefined"){document.write('<scr'+'ipt src="https://saintdou-wen
 <!-- SEC: RECORDS -->
 <div class="sec" id="sec-records" data-vrt-fold-root="fuel-records" data-vrt-fold-explicit>
 <div class="frow">
-<select id="rCat" onchange="renderRecs()"><option value="">🛢️ 全部</option><option value="driver">🚗 司機</option><option value="forklift">🏗️ 叉車</option><option value="generator">⚡ 發電機</option></select>
-<select id="rMonth" onchange="renderRecs()"><option value="">所有月份</option></select>
+<div class="ga-mf-fields" data-vrt-fold-kind="filter"><select id="rCat" onchange="renderRecs()"><option value="">🛢️ 全部</option><option value="driver">🚗 司機</option><option value="forklift">🏗️ 叉車</option><option value="generator">⚡ 發電機</option></select>
+<select id="rMonth" onchange="renderRecs()"><option value="">所有月份</option></select></div>
 <input class="inp" id="rSearch" placeholder="搜尋..." style="min-width:130px" oninput="renderRecs()">
 <span id="rMeta" style="font-size:11px;color:#8b95b8;margin-left:auto"></span>
 <button class="btn btn-ex" onclick="exportTab('records')">⬇ <span class="tl" data-k="excel">Excel</span></button>
@@ -1343,6 +1344,7 @@ init();
 <script src="shared/ga-mhdr.js?v=20261122a" defer></script>
 <script src="shared/ui-motion.js?v=20261207.0432" defer></script>
 <script src="shared/ga-visual-v1.js?v=20261207.0432" defer></script>
-<script src="vrt-gas-layout-v1.js?v=20261219.1" defer></script>
+<script src="vrt-gas-layout-v1.js?v=20261220.1" defer></script>
+<script src="shared/ga-compact-presentation-v1.js?v=20261220.2" defer></script>
 </body>
 </html>

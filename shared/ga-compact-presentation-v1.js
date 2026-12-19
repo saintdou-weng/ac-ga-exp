@@ -2,7 +2,7 @@
 (()=>{
 'use strict';
 const D=document,H=D.documentElement,kind=H.dataset.gaCompactPresentation,bar=D.getElementById('ga-utilities');
-if(!bar||!['home','damage'].includes(kind)||new URLSearchParams(location.search).has('qr'))return;
+if(!bar||!['home','damage','module'].includes(kind)||new URLSearchParams(location.search).has('qr'))return;
 const style=D.createElement('style');style.textContent=`
 #ga-utilities{display:flex;align-items:center;gap:4px;max-width:100%;min-width:0;flex-wrap:nowrap;margin:4px 0 6px;padding:2px 3px;overflow:auto;scrollbar-width:thin;overscroll-behavior-x:contain}
 #ga-utilities:empty{display:none}
@@ -14,6 +14,10 @@ const style=D.createElement('style');style.textContent=`
 #ga-utilities .ga-utils-fold button:not(:disabled){cursor:pointer}
 #ga-utilities .ga-utils-fold button:disabled{opacity:.55}
 .ga-utilities-forwarded,#vhs-bar:empty{display:none!important}
+.ga-mf-fields{display:flex;align-items:center;gap:5px;flex-wrap:wrap;min-width:0}
+:is(.compactFilters,.table-header,.frow)>.vrt-gf-head[data-vrt-gf-group="filter"]{display:inline-flex;flex:none;margin:2px 0!important;min-height:0;padding:2px 5px!important;gap:5px}
+:is(.compactFilters,.table-header,.frow)>.vrt-gf-head[data-vrt-gf-group="filter"]>button{font-size:.72rem!important;min-height:28px!important;padding:2px 5px!important}
+html[data-ga-compact-presentation="module"] #ga-utilities{margin-inline:8px!important}
 #ga-damage-info{display:inline-flex;align-items:center;flex:none;max-width:520px}
 #ga-damage-info summary{cursor:pointer;display:flex;align-items:center;justify-content:center;list-style:none;padding:4px 7px;border:1px solid #7791a4;background:#edf4fa;color:#183446}
 #ga-damage-info summary::-webkit-details-marker{display:none}
@@ -22,6 +26,11 @@ const style=D.createElement('style');style.textContent=`
 html[data-ga-compact-presentation="home"] .vfh[data-vfh-collapsed="1"] .vfh-orbit-tools{display:none!important}
 html[data-ga-compact-presentation] #vmBox:has(#vpBtn[data-gas-dock-forwarded]) #vpBtn{display:none!important}
 @media(max-width:760px){
+ html[data-ga-compact-presentation="module"] :is(.topbar-logo,.topbar-title,.h-title,#ga-header .ga-brand-title){font-size:.91rem!important;line-height:1.25!important}
+ html[data-ga-compact-presentation="module"] :is(.topbar-sub,.h-sub){font-size:.71rem!important;line-height:1.24!important}
+ html[data-ga-compact-presentation="module"] :is(.topbar>.lang-btn,.topbar .lang-toggle button,.header .lg button,#header .lang-sw button){font-size:.75rem!important;padding:3px 6px!important;min-height:30px!important}
+ html[data-ga-compact-presentation="module"] :is(.tabs,.ftabs,#page-tabs,.exp-nav) > :is(button,.tab){font-size:.78rem!important;line-height:1.25!important;min-height:34px!important;padding:4px 7px!important}
+
  html[data-ga-compact-presentation="home"] .wrap>header.plat{padding:8px 7px!important;margin-bottom:4px!important;gap:5px!important}
  html[data-ga-compact-presentation="home"] .wrap>header.plat h1{font-size:clamp(1rem,5vw,1.28rem)!important;line-height:1.15!important;margin:3px 0!important}
  html[data-ga-compact-presentation="home"] .wrap>header.plat .logo-tag,html[data-ga-compact-presentation="home"] .wrap>header.plat .h-sub{font-size:.72rem!important;line-height:1.35!important;letter-spacing:normal!important}
@@ -42,14 +51,17 @@ html[data-ga-compact-presentation] #vmBox:has(#vpBtn[data-gas-dock-forwarded]) #
 const Df=D.createElement('div');Df.className='ga-utils-fold';Df.hidden=true;
 const callbacks=[];let pending=false;
 function move(child,parent){if(child&&child.parentElement!==parent)parent.append(child);}
-if(kind==='damage'){
-Dfff();
-}
-function Dfff(){
+if(kind!=='home')mountFoldButtons();
+function mountFoldButtons(){
 bar.append(Df);
 for(const key of ['allOpen','allClose']){
-const b=D.createElement('button');b.type='button';b.className='btn';b.onclick=()=>D.querySelector('.pane.on > .vrt-gf-global [data-vrt-gf-button="'+key+'"]:not(:disabled)')?.click();Df.append(b);callbacks.push([key,b]);
+const b=D.createElement('button');b.type='button';b.className='btn';b.onclick=()=>activeFold()?.querySelector('[data-vrt-gf-button="'+key+'"]:not(:disabled)')?.click();Df.append(b);callbacks.push([key,b]);
 }
+}
+function activeFold(){
+ if(kind==='damage')return D.querySelector('.pane.on > .vrt-gf-global');
+ const active=[...D.querySelectorAll('[data-vrt-fold-root] > .vrt-gf-global')].filter(n=>n.parentElement.getClientRects().length);
+ return active.length===1?active[0]:null;
 }
 function sync(){
  pending=false;
@@ -58,11 +70,11 @@ function sync(){
    const old=D.getElementById('vhs-bar');
    for(const node of [...(old?.children||[])])if(node.matches('button,select'))move(node,bar);
  }else{
-   const active=D.querySelector('.pane.on > .vrt-gf-global');
-   for(const old of D.querySelectorAll('.pane > .vrt-gf-global'))old.classList.toggle('ga-utilities-forwarded',old===active);
+   const active=activeFold();
+   for(const old of D.querySelectorAll('[data-vrt-fold-root] > .vrt-gf-global'))old.classList.toggle('ga-utilities-forwarded',old===active);
    const hidden=!active;if(Df.hidden!==hidden)Df.hidden=hidden;
    for(const [key,b] of callbacks){const src=active?.querySelector('[data-vrt-gf-button="'+key+'"]');if(src){if(b.textContent!==src.textContent)b.textContent=src.textContent;if(b.disabled!==src.disabled)b.disabled=src.disabled;}}
-   const src=D.getElementById('damage-online-strip');if(src){
+   const src=kind==='damage'?D.getElementById('damage-online-strip'):null;if(src){
      let info=D.getElementById('ga-damage-info');
      if(!info){info=D.createElement('details');info.id='ga-damage-info';info.append(D.createElement('summary'));bar.append(info);}
      const label=src.querySelector('b')?.textContent||'ℹ Workflow',sum=info.firstElementChild;
