@@ -36,8 +36,8 @@ const effect=btn('effects',()=>{
  const target=original('effect');if(target)target.click();else if(platform==='psjgas'&&window.VRTMotionPreferences)window.VRTMotionPreferences.save(!window.VRTMotionPreferences.enabled());
  syncDock();
 });
-const palette=btn('palette',()=>original('palette')?.click());
-const original=k=>settings[k]?d.querySelector(settings[k]):null;
+const palette=btn('palette',()=>{if(d.getElementById('ga-utilities')&&window.vrtPalette?.open)window.vrtPalette.open(palette);else original('palette')?.click()});
+const original=k=>settings[k]?d.querySelector(settings[k]):k==='palette'&&d.getElementById('ga-utilities')?d.getElementById('vpBtn'):null;
 const old=new Map();
 const findPanes=()=>[...d.querySelectorAll('.sec-order-ui[data-vrt-order-id]')].filter(p=>p.querySelector('.sec-order-panel')&&(p.parentElement===body||p.parentElement?.getClientRects().length));
 let signatures='',paused=false;
@@ -46,12 +46,13 @@ function syncDock(){
  if(!supported||!h.hasAttribute('data-gas-compact-dock'))return;
  const originalDialog=settings.dialog&&d.querySelector(settings.dialog);if(originalDialog&&!originalDialog.hasAttribute('data-noswipe'))originalDialog.dataset.noswipe='';
  const controls=[['effect',effect],['palette',palette]],panes=findPanes();
+ const inline=d.getElementById('ga-utilities');
  const firstOriginal=original('effect')||original('palette');
  const anchor=h.querySelector('[data-gas-dock-anchor]')||d.querySelector('.topbar,.top-bar,.header,.hdr,header:not(.gas-layout-dialog-header)')||firstOriginal?.closest('.wrap')?.firstElementChild||d.querySelector('[data-vrt-menu-order]')||firstOriginal;
  const nativeMotion=platform==='psjgas'&&window.VRTMotionPreferences;
  const have=Boolean(anchor&&(panes.length||nativeMotion||controls.some(([k])=>original(k))));
  if(!have){dock.remove();if(modal.open)modal.close();return}
- if(!dock.isConnected||dock.previousElementSibling!==anchor)anchor.after(dock);
+ if(inline){if(dock.parentElement!==inline)inline.prepend(dock);}else if(!dock.isConnected||dock.previousElementSibling!==anchor)anchor.after(dock);
  if(!modal.isConnected)d.body.append(modal);
  else if(!modal.open&&d.body.lastElementChild!==modal){ /* preserve native modal/overlay mounting order */ }
  if(!dock.contains(sort))dock.append(effect,sort,palette);
