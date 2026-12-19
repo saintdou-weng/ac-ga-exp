@@ -1,6 +1,7 @@
 <!DOCTYPE html>
-<html data-vrt-group-fold lang="zh-TW">
+<html data-vrt-local-menu-order data-vrt-group-fold lang="zh-TW">
 <head>
+<script src="https://saintdou-weng.github.io/ac-admin/shared/vrt-local-menu-order-v1.js?v=20261219.2" defer></script>
 <script src="https://saintdou-weng.github.io/ac-admin/shared/vrt-group-fold-v1.js?v=20261219.1" defer></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -137,14 +138,14 @@ if(typeof GA==="undefined"){document.write('<scr'+'ipt src="https://saintdou-wen
 </div>
 
 <!-- TABS -->
-<div class="tabs" id="tabBar">
-<div class="tab on" data-tab="upload" onclick="goTab('upload',this)">📥 <span class="tl" data-k="tUpload">匯入資料</span></div>
-<div class="tab" data-tab="daily" onclick="goTab('daily',this)">📊 <span class="tl" data-k="tDaily">每日報告</span></div>
-<div class="tab" data-tab="weekly" onclick="goTab('weekly',this)">📅 <span class="tl" data-k="tWeekly">週統計</span></div>
-<div class="tab" data-tab="monthly" onclick="goTab('monthly',this)">📆 <span class="tl" data-k="tMonthly">月/年趨勢</span></div>
-<div class="tab" data-tab="compare" onclick="goTab('compare',this)">🔍 <span class="tl" data-k="tCompare">分類比對</span></div>
-<div class="tab" data-tab="records" onclick="goTab('records',this)">📋 <span class="tl" data-k="tRecords">所有記錄</span></div>
-<div class="tab" data-tab="settings" onclick="goTab('settings',this)">⚙️ <span class="tl" data-k="tSettings">設定</span></div>
+<div class="tabs" id="tabBar" data-vrt-menu-order="fuel-tabs">
+<div class="tab on" data-tab="upload" onclick="goTab('upload',this)" role="tab" tabindex="0" data-vrt-menu-key="upload" data-vrt-menu-fixed>📥 <span class="tl" data-k="tUpload">匯入資料</span></div>
+<div class="tab" data-tab="daily" onclick="goTab('daily',this)" role="tab" tabindex="0" data-vrt-menu-key="daily">📊 <span class="tl" data-k="tDaily">每日報告</span></div>
+<div class="tab" data-tab="weekly" onclick="goTab('weekly',this)" role="tab" tabindex="0" data-vrt-menu-key="weekly">📅 <span class="tl" data-k="tWeekly">週統計</span></div>
+<div class="tab" data-tab="monthly" onclick="goTab('monthly',this)" role="tab" tabindex="0" data-vrt-menu-key="monthly">📆 <span class="tl" data-k="tMonthly">月/年趨勢</span></div>
+<div class="tab" data-tab="compare" onclick="goTab('compare',this)" role="tab" tabindex="0" data-vrt-menu-key="compare">🔍 <span class="tl" data-k="tCompare">分類比對</span></div>
+<div class="tab" data-tab="records" onclick="goTab('records',this)" role="tab" tabindex="0" data-vrt-menu-key="records">📋 <span class="tl" data-k="tRecords">所有記錄</span></div>
+<div class="tab" data-tab="settings" onclick="goTab('settings',this)" role="tab" tabindex="0" data-vrt-menu-key="settings" data-vrt-menu-fixed>⚙️ <span class="tl" data-k="tSettings">設定</span></div>
 </div>
 
 <!-- SEC: UPLOAD -->

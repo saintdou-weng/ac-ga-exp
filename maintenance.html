@@ -1,6 +1,7 @@
 <!DOCTYPE html>
-<html data-vrt-group-fold lang="zh-TW">
+<html data-vrt-local-menu-order data-vrt-group-fold lang="zh-TW">
 <head>
+<script src="https://saintdou-weng.github.io/ac-admin/shared/vrt-local-menu-order-v1.js?v=20261219.2" defer></script>
 <script src="https://saintdou-weng.github.io/ac-admin/shared/vrt-group-fold-v1.js?v=20261219.1" defer></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -217,12 +218,12 @@ if(typeof GA==="undefined"){document.write('<scr'+'ipt src="https://saintdou-wen
   </div>
 </div>
 
-<div class="tabs">
-  <div class="tab active" id="tab-rep" onclick="switchTab('rep')">🔧 <span id="tab-rep-lbl">維修申請</span></div>
-  <div class="tab" id="tab-po" onclick="switchTab('po')">🛒 <span id="tab-po-lbl">PO 申請</span></div>
-  <div class="tab" id="tab-reprec" onclick="switchTab('reprec')">📊 <span id="tab-reprec-lbl">維修記錄</span></div>
-  <div class="tab" id="tab-porec" onclick="switchTab('porec')">📊 <span id="tab-porec-lbl">PO 記錄</span></div>
-  <div class="tab" id="tab-works" onclick="switchTab('works')">🏗 <span id="tab-works-lbl">工程進度</span></div>
+<div class="tabs" data-vrt-menu-order="maintenance-tabs">
+  <div class="tab active" id="tab-rep" onclick="switchTab('rep')" role="tab" tabindex="0" data-vrt-menu-key="rep">🔧 <span id="tab-rep-lbl">維修申請</span></div>
+  <div class="tab" id="tab-po" onclick="switchTab('po')" role="tab" tabindex="0" data-vrt-menu-key="po">🛒 <span id="tab-po-lbl">PO 申請</span></div>
+  <div class="tab" id="tab-reprec" onclick="switchTab('reprec')" role="tab" tabindex="0" data-vrt-menu-key="reprec">📊 <span id="tab-reprec-lbl">維修記錄</span></div>
+  <div class="tab" id="tab-porec" onclick="switchTab('porec')" role="tab" tabindex="0" data-vrt-menu-key="porec">📊 <span id="tab-porec-lbl">PO 記錄</span></div>
+  <div class="tab" id="tab-works" onclick="switchTab('works')" role="tab" tabindex="0" data-vrt-menu-key="works">🏗 <span id="tab-works-lbl">工程進度</span></div>
 </div>
 
 <div class="main">

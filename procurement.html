@@ -1,6 +1,7 @@
 <!DOCTYPE html>
-<html data-vrt-group-fold lang="zh-TW">
+<html data-vrt-local-menu-order data-vrt-group-fold lang="zh-TW">
 <head>
+<script src="https://saintdou-weng.github.io/ac-admin/shared/vrt-local-menu-order-v1.js?v=20261219.2" defer></script>
 <script src="https://saintdou-weng.github.io/ac-admin/shared/vrt-group-fold-v1.js?v=20261219.1" defer></script>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
@@ -442,13 +443,13 @@ if(typeof GA==="undefined"){document.write('<scr'+'ipt src="https://saintdou-wen
 </div>
 <div id="app" style="display:none">
   <!-- Page Tabs -->
-  <div id="page-tabs">
+  <div id="page-tabs" data-vrt-menu-order="procurement-tabs">
     <div class="ptab" onclick="location.href='index.html'" title="AC-GA-EXP Platform" data-pr-title="homeTitle"><span data-pr="tabHome">🏠 平台首頁</span></div>
-    <div class="ptab on" onclick="showPage('po')" id="pt-po"><span id="tab-po-lbl">📋 採購申請</span></div>
-    <div class="ptab" onclick="showPage('inv')" id="pt-inv"><span id="tab-inv-lbl">📦 庫存管理</span></div>
-    <div class="ptab" onclick="showPage('settings')" id="pt-set"><span id="tab-set-lbl">⚙️ 設定</span></div>
-    <div class="ptab" onclick="showPage('recv')" id="pt-recv"><span id="tab-recv-lbl">📋 收貨紀錄</span></div>
-    <div class="ptab" onclick="showPage('anly')" id="pt-anly"><span id="tab-anly-lbl" data-pr="tabAnly">📊 分析</span></div>
+    <div class="ptab on" onclick="showPage('po')" id="pt-po" role="tab" tabindex="0" data-vrt-menu-key="po"><span id="tab-po-lbl">📋 採購申請</span></div>
+    <div class="ptab" onclick="showPage('inv')" id="pt-inv" role="tab" tabindex="0" data-vrt-menu-key="inv" data-vrt-menu-fixed><span id="tab-inv-lbl">📦 庫存管理</span></div>
+    <div class="ptab" onclick="showPage('settings')" id="pt-set" role="tab" tabindex="0" data-vrt-menu-key="settings" data-vrt-menu-fixed><span id="tab-set-lbl">⚙️ 設定</span></div>
+    <div class="ptab" onclick="showPage('recv')" id="pt-recv" role="tab" tabindex="0" data-vrt-menu-key="recv"><span id="tab-recv-lbl">📋 收貨紀錄</span></div>
+    <div class="ptab" onclick="showPage('anly')" id="pt-anly" role="tab" tabindex="0" data-vrt-menu-key="anly"><span id="tab-anly-lbl" data-pr="tabAnly">📊 分析</span></div>
   </div>
 
   <!-- Header -->
@@ -3519,7 +3520,7 @@ initLogin();
   function ensureRecordsPage(){
     if(document.getElementById('pt-records'))return;
     var tabs=document.getElementById('page-tabs'), before=document.getElementById('pt-set');
-    var t=document.createElement('div');t.className='ptab';t.id='pt-records';t.innerHTML='<span data-pr="recTab">'+PRT('recTab')+'</span>';t.onclick=procShowRecords;tabs.insertBefore(t,before);
+    var t=document.createElement('div');t.className='ptab';t.id='pt-records';t.setAttribute('role','tab');t.setAttribute('tabindex','0');t.setAttribute('data-vrt-menu-key','records');t.innerHTML='<span data-pr="recTab">'+PRT('recTab')+'</span>';t.onclick=procShowRecords;tabs.insertBefore(t,before);
     var pg=document.createElement('div');pg.className='page';pg.id='page-records';
     pg.innerHTML='<div class="proc3916-recbar">'+
       '<button data-prt="day" onclick="procRecType(\'day\')">D</button><button data-prt="week" onclick="procRecType(\'week\')">W</button><button data-prt="month" class="on" onclick="procRecType(\'month\')">M</button><button data-prt="year" onclick="procRecType(\'year\')">Y</button>'+

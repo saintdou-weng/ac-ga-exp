@@ -1,6 +1,7 @@
 <!DOCTYPE html>
-<html data-vrt-group-fold lang="en">
+<html data-vrt-local-menu-order data-vrt-group-fold lang="en">
 <head>
+<script src="https://saintdou-weng.github.io/ac-admin/shared/vrt-local-menu-order-v1.js?v=20261219.2" defer></script>
 <script src="https://saintdou-weng.github.io/ac-admin/shared/vrt-group-fold-v1.js?v=20261219.1" defer></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -2289,11 +2290,11 @@ html[data-receiving-mode="receive"] .recv-v3912-actions .nav-btn.success{backgro
 <script type="text/x-ac-after-storage" id="recv-v3918-ux-js">
 (function(){
   function W(zh,en,km){return lang==='en'?en:lang==='km'?km:zh;}
-  function boardHtml(){return '<div class="recv-operation-board" role="tablist" aria-label="'+W('收發作業','Receive and issue operations','ប្រតិបត្តិការទទួល និងចេញ')+'">'+
-    '<button type="button" class="recv-operation-choice receive" data-recv-mode="receive"><span class="ico">📥</span><span><strong>'+W('收貨入庫','Receive into stock','ទទួលចូលស្តុក')+'</strong><small>'+W('庫存增加＋｜填實際日期、品項、數量','Stock increases + | date, item, qty','ស្តុកកើន +')+'</small></span></button>'+
-    '<button type="button" class="recv-operation-choice issue" data-recv-mode="issue"><span class="ico">📤</span><span><strong>'+W('發料出庫','Issue from stock','ចេញពីស្តុក')+'</strong><small>'+W('庫存減少－｜部門必填，不可超庫存','Stock decreases − | department required','ស្តុកថយ − | ត្រូវបំពេញផ្នែក')+'</small></span></button>'+
-    '<button type="button" class="recv-operation-choice balance" data-recv-mode="balance"><span class="ico">📊</span><span><strong>'+W('庫存結算','Stock balance','សមតុល្យស្តុក')+'</strong><small>'+W('期初＋入庫－出庫＝期末','Opening + in − out = closing','ដើម + ចូល − ចេញ = ចុង')+'</small></span></button>'+
-    '<button type="button" class="recv-operation-choice po" data-recv-mode="po"><span class="ico">🧾</span><span><strong>'+W('月度 PO 收貨','Monthly PO receiving','ទទួល Monthly PO')+'</strong><small>'+W('核可量、已收、剩餘分開顯示','Approved, received and remaining','អនុម័ត / ទទួល / នៅសល់')+'</small></span></button></div><div class="recv-mode-status" id="recv-mode-status" role="status"></div>';}
+  function boardHtml(){return '<div class="recv-operation-board" role="tablist" data-vrt-menu-order="receiving-tabs" aria-label="'+W('收發作業','Receive and issue operations','ប្រតិបត្តិការទទួល និងចេញ')+'">'+
+    '<button type="button" class="recv-operation-choice receive" data-recv-mode="receive" data-vrt-menu-key="receive"><span class="ico">📥</span><span><strong>'+W('收貨入庫','Receive into stock','ទទួលចូលស្តុក')+'</strong><small>'+W('庫存增加＋｜填實際日期、品項、數量','Stock increases + | date, item, qty','ស្តុកកើន +')+'</small></span></button>'+
+    '<button type="button" class="recv-operation-choice issue" data-recv-mode="issue" data-vrt-menu-key="issue"><span class="ico">📤</span><span><strong>'+W('發料出庫','Issue from stock','ចេញពីស្តុក')+'</strong><small>'+W('庫存減少－｜部門必填，不可超庫存','Stock decreases − | department required','ស្តុកថយ − | ត្រូវបំពេញផ្នែក')+'</small></span></button>'+
+    '<button type="button" class="recv-operation-choice balance" data-recv-mode="balance" data-vrt-menu-key="balance"><span class="ico">📊</span><span><strong>'+W('庫存結算','Stock balance','សមតុល្យស្តុក')+'</strong><small>'+W('期初＋入庫－出庫＝期末','Opening + in − out = closing','ដើម + ចូល − ចេញ = ចុង')+'</small></span></button>'+
+    '<button type="button" class="recv-operation-choice po" data-recv-mode="po" data-vrt-menu-key="po"><span class="ico">🧾</span><span><strong>'+W('月度 PO 收貨','Monthly PO receiving','ទទួល Monthly PO')+'</strong><small>'+W('核可量、已收、剩餘分開顯示','Approved, received and remaining','អនុម័ត / ទទួល / នៅសល់')+'</small></span></button></div><div class="recv-mode-status" id="recv-mode-status" role="status"></div>';}
   function modeStatus(t){return t==='receive'?W('📥 現在是「收貨入庫」：儲存後庫存會增加。','📥 RECEIVE mode: saving increases stock.','📥 ទទួលចូល៖ ស្តុកនឹងកើន។'):t==='issue'?W('📤 現在是「發料出庫」：必填領用部門，且系統會阻擋負庫存。','📤 ISSUE mode: department is required and negative stock is blocked.','📤 ចេញស្តុក៖ ត្រូវបំពេញផ្នែក និងមិនអនុញ្ញាតស្តុកអវិជ្ជមាន។'):t==='balance'?W('📊 現在是「庫存結算」：僅核對帳本與剩餘量。','📊 BALANCE mode: review ledger and closing stock.','📊 សមតុល្យ៖ ពិនិត្យបញ្ជី និងស្តុកចុង។'):W('🧾 現在是「月度 PO 收貨」：本次數量不可超過核可剩餘量。','🧾 MONTHLY PO mode: receipt quantity cannot exceed approved remaining quantity.','🧾 Monthly PO៖ មិនអាចលើសចំនួននៅសល់។');}
   function decorate(){
     var page=document.getElementById('page-receive');if(!page)return;

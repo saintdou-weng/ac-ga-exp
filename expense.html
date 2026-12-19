@@ -1,6 +1,7 @@
 <!DOCTYPE html>
-<html lang="zh-TW">
+<html data-vrt-local-menu-order lang="zh-TW">
 <head>
+<script src="https://saintdou-weng.github.io/ac-admin/shared/vrt-local-menu-order-v1.js?v=20261219.2" defer></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
@@ -271,14 +272,14 @@ global.__GA_EXP_UTILITY_DIRECT__=directUtility;
 <div class="exp-wrap">
   <div id="exp-period"></div>
   <div class="exp-note" id="exp-source-note"></div>
-  <div class="exp-nav">
-    <button class="exp-tab on" data-p="summary" onclick="expTab('summary')">📊 <span data-t="expSummary">整合總覽</span></button>
-    <button class="exp-tab" data-p="trend" onclick="expTab('trend')">📆 <span class="exp-tab-l" data-zh="月年趨勢" data-en="Month / Year" data-km="ខែ / ឆ្នាំ">月年趨勢</span></button>
-    <button class="exp-tab" data-p="repair" onclick="expTab('repair')">🔧 <span data-t="expRepair">其他維修費用</span></button>
-    <button class="exp-tab" data-p="purchase" onclick="expTab('purchase')">📋 <span data-t="expPurchase">採購記錄</span></button>
-    <button class="exp-tab" data-p="general" onclick="expTab('general')">💰 <span data-t="expGeneral">一般費用</span></button>
-    <button class="exp-tab" data-p="legacy" onclick="expTab('legacy')">🗂️ <span data-t="expLegacy">手動／歷史</span></button>
-    <button class="exp-tab" data-p="report" onclick="expTab('report')">📝 <span class="exp-tab-l" data-zh="報告生成" data-en="Report" data-km="របាយការណ៍">報告生成</span></button>
+  <div class="exp-nav" data-vrt-menu-order="expense-tabs">
+    <button class="exp-tab on" data-p="summary" onclick="expTab('summary')" data-vrt-menu-key="summary">📊 <span data-t="expSummary">整合總覽</span></button>
+    <button class="exp-tab" data-p="trend" onclick="expTab('trend')" data-vrt-menu-key="trend">📆 <span class="exp-tab-l" data-zh="月年趨勢" data-en="Month / Year" data-km="ខែ / ឆ្នាំ">月年趨勢</span></button>
+    <button class="exp-tab" data-p="repair" onclick="expTab('repair')" data-vrt-menu-key="repair">🔧 <span data-t="expRepair">其他維修費用</span></button>
+    <button class="exp-tab" data-p="purchase" onclick="expTab('purchase')" data-vrt-menu-key="purchase">📋 <span data-t="expPurchase">採購記錄</span></button>
+    <button class="exp-tab" data-p="general" onclick="expTab('general')" data-vrt-menu-key="general">💰 <span data-t="expGeneral">一般費用</span></button>
+    <button class="exp-tab" data-p="legacy" onclick="expTab('legacy')" data-vrt-menu-key="legacy">🗂️ <span data-t="expLegacy">手動／歷史</span></button>
+    <button class="exp-tab" data-p="report" onclick="expTab('report')" data-vrt-menu-key="report">📝 <span class="exp-tab-l" data-zh="報告生成" data-en="Report" data-km="របាយការណ៍">報告生成</span></button>
   </div>
   <div id="exp-view"><div class="exp-sec">⏳ 正在讀取本機資料 / Loading saved data…</div></div>
 </div>
