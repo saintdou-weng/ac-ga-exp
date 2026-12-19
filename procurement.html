@@ -1,6 +1,7 @@
 <!DOCTYPE html>
-<html lang="zh-TW">
+<html data-vrt-group-fold lang="zh-TW">
 <head>
+<script src="https://saintdou-weng.github.io/ac-admin/shared/vrt-group-fold-v1.js?v=20261219.1" defer></script>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
 <title>AC-GA-EXP · Procurement Center 採購中心</title>
@@ -515,7 +516,7 @@ if(typeof GA==="undefined"){document.write('<scr'+'ipt src="https://saintdou-wen
   </div>
 
   <!-- INVENTORY PAGE -->
-  <div class="page" id="page-inv">
+  <div class="page" id="page-inv" data-vrt-fold-root="proc-stock" data-vrt-fold-explicit>
     <div class="inv-toolbar">
       <h2 id="inv-h2">📦 <span id="inv-title">庫存管理</span></h2>
       <div style="background:var(--blue-bg);border:1px solid var(--blue-border);border-radius:8px;
@@ -538,7 +539,7 @@ if(typeof GA==="undefined"){document.write('<scr'+'ipt src="https://saintdou-wen
     </div>
 
     <!-- Summary -->
-    <div class="summary-row" id="inv-summary"></div>
+    <div class="summary-row" id="inv-summary" data-vrt-fold-kind="cards"></div>
 
     <!-- Monthly vs Non-monthly filter + carryover note -->
     <div id="inv-freq-bar" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px">
@@ -553,14 +554,14 @@ if(typeof GA==="undefined"){document.write('<scr'+'ipt src="https://saintdou-wen
 
     <!-- Table -->
     <!-- Desktop table -->
-    <div class="inv-table-wrap" id="inv-table-desktop">
+    <div class="inv-table-wrap" id="inv-table-desktop" data-vrt-fold-kind="list">
       <table class="inv-table">
         <thead id="inv-thead"></thead>
         <tbody id="inv-tbody"></tbody>
       </table>
     </div>
     <!-- Mobile cards -->
-    <div id="inv-cards-mobile" style="display:none"></div>
+    <div id="inv-cards-mobile" style="display:none" data-vrt-fold-kind="list"></div>
 
     <!-- PO History -->
     <div style="margin-top:24px">
@@ -586,7 +587,7 @@ if(typeof GA==="undefined"){document.write('<scr'+'ipt src="https://saintdou-wen
   </div>
 
   <!-- RECEIVE RECORDS PAGE -->
-  <div class="page" id="page-recv">
+  <div class="page" id="page-recv" data-vrt-fold-root="proc-receive" data-vrt-fold-explicit>
     <div class="inv-toolbar">
       <h2>📋 <span id="recv-title">收貨紀錄</span></h2>
       <button class="inv-btn primary" onclick="openRecvForm('receive')"><span id="recv-add-r">➕ 新增收貨</span></button>
@@ -602,16 +603,16 @@ if(typeof GA==="undefined"){document.write('<scr'+'ipt src="https://saintdou-wen
       <button class="freq-chip" id="rcf-recv" onclick="setRecvFilter('receive')"></button>
       <button class="freq-chip" id="rcf-use" onclick="setRecvFilter('issue')"></button>
     </div>
-    <div class="inv-table-wrap">
+    <div class="inv-table-wrap" data-vrt-fold-kind="list">
       <table class="inv-table"><thead id="recv-thead"></thead><tbody id="recv-tbody"></tbody></table>
     </div>
   </div>
 
   <!-- ANALYTICS PAGE (v2) -->
-  <div class="page" id="page-anly">
+  <div class="page" id="page-anly" data-vrt-fold-root="proc-analysis" data-vrt-fold-explicit>
     <div id="anly-period" style="margin-bottom:12px"></div>
-    <div class="ga-kpis" id="anly-kpis" style="margin-bottom:12px"></div>
-    <div class="ga-charts">
+    <div class="ga-kpis" id="anly-kpis" style="margin-bottom:12px" data-vrt-fold-kind="cards"></div>
+    <div class="ga-charts" data-vrt-fold-kind="charts">
       <div class="ga-chart"><div class="ga-chart-t" data-t="chStatus">狀態分布</div><div class="ga-chart-box"><canvas id="pc-status"></canvas></div></div>
       <div class="ga-chart"><div class="ga-chart-t" data-t="chCat">分類金額</div><div class="ga-chart-box"><canvas id="pc-cat"></canvas></div></div>
       <div class="ga-chart"><div class="ga-chart-t" data-t="chTrend">月度趨勢</div><div class="ga-chart-box"><canvas id="pc-trend"></canvas></div></div>

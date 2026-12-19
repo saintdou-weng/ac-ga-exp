@@ -1,6 +1,7 @@
 <!DOCTYPE html>
-<html lang="zh-TW">
+<html data-vrt-group-fold lang="zh-TW">
 <head>
+<script src="https://saintdou-weng.github.io/ac-admin/shared/vrt-group-fold-v1.js?v=20261219.1" defer></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>AC-GA-EXP · Maintenance Center 維修中心</title>
@@ -433,8 +434,8 @@ if(typeof GA==="undefined"){document.write('<scr'+'ipt src="https://saintdou-wen
 </div>
 
 <!-- ══════════ TAB: REPAIR RECORDS ══════════ -->
-<div id="content-reprec" class="tab-content">
-  <div class="filter-bar">
+<div id="content-reprec" class="tab-content" data-vrt-fold-root="repair-records" data-vrt-fold-explicit>
+  <div class="filter-bar" data-vrt-fold-kind="filter">
     <div class="fg"><div class="fl" id="reprec-fl-year">年份</div><select class="fi rq-year" data-sys="rep"><option value="">全部</option></select></div>
     <div class="fg"><div class="fl" id="reprec-fl-month">月份</div>
       <select class="fi rq-month" data-sys="rep">
@@ -459,7 +460,7 @@ if(typeof GA==="undefined"){document.write('<scr'+'ipt src="https://saintdou-wen
   </div>
 
   <div id="rep-period" style="margin:10px 0"></div>
-  <div class="stats-row" id="rep-stats" style="display:none">
+  <div class="stats-row" id="rep-stats" style="display:none" data-vrt-fold-kind="cards">
     <div class="stat-card"><div class="stat-label" id="reprec-sl-total">總筆數</div><div class="stat-value" id="rep-sv-total">0</div></div>
     <div class="stat-card"><div class="stat-label" id="reprec-sl-amount">預估總額</div><div class="stat-value" id="rep-sv-amount">$0.00</div></div>
     <div class="stat-card"><div class="stat-label" id="reprec-sl-approved">已核可</div><div class="stat-value" id="rep-sv-approved" style="color:var(--green)">0</div></div>
@@ -467,17 +468,17 @@ if(typeof GA==="undefined"){document.write('<scr'+'ipt src="https://saintdou-wen
     <div class="stat-card"><div class="stat-label" id="reprec-sl-rejected">已退件</div><div class="stat-value" id="rep-sv-rejected" style="color:var(--red)">0</div></div>
   </div>
 
-  <div class="ga-kpis" id="rep-extra-kpi" style="margin-bottom:10px"></div>
-  <div class="ga-charts" id="rep-charts" style="display:none;margin-bottom:10px"><div class="ga-chart"><div class="ga-chart-t" data-mt="ch_equip">🔧 設備故障排行 Top Failing Equipment</div><div class="ga-chart-box"><canvas id="rep-ch-status"></canvas></div></div><div class="ga-chart"><div class="ga-chart-t" data-mt="ch_urg">🚨 緊急程度 Urgency</div><div class="ga-chart-box"><canvas id="rep-ch-dept"></canvas></div></div><div class="ga-chart"><div class="ga-chart-t" data-mt="ch_loc">📍 地點分布 Location</div><div class="ga-chart-box"><canvas id="rep-ch-loc"></canvas></div></div><div class="ga-chart"><div class="ga-chart-t" data-mt="ch_cost">💰 維修成本 Top Cost</div><div class="ga-chart-box"><canvas id="rep-ch-cost"></canvas></div></div></div>
-  <div class="rec-wrap" id="rep-rec-wrap">
+  <div class="ga-kpis" id="rep-extra-kpi" style="margin-bottom:10px" data-vrt-fold-kind="cards"></div>
+  <div class="ga-charts" id="rep-charts" style="display:none;margin-bottom:10px" data-vrt-fold-kind="charts"><div class="ga-chart"><div class="ga-chart-t" data-mt="ch_equip">🔧 設備故障排行 Top Failing Equipment</div><div class="ga-chart-box"><canvas id="rep-ch-status"></canvas></div></div><div class="ga-chart"><div class="ga-chart-t" data-mt="ch_urg">🚨 緊急程度 Urgency</div><div class="ga-chart-box"><canvas id="rep-ch-dept"></canvas></div></div><div class="ga-chart"><div class="ga-chart-t" data-mt="ch_loc">📍 地點分布 Location</div><div class="ga-chart-box"><canvas id="rep-ch-loc"></canvas></div></div><div class="ga-chart"><div class="ga-chart-t" data-mt="ch_cost">💰 維修成本 Top Cost</div><div class="ga-chart-box"><canvas id="rep-ch-cost"></canvas></div></div></div>
+  <div class="rec-wrap" id="rep-rec-wrap" data-vrt-fold-kind="list">
     <div class="empty-state"><div class="ei">🔧</div><div id="reprec-empty">選擇條件後點「查詢」 · Select filters and query</div></div>
   </div>
 </div>
 
 <!-- ══════════ TAB: PO RECORDS ══════════ -->
-<div id="content-porec" class="tab-content">
+<div id="content-porec" class="tab-content" data-vrt-fold-root="repair-po-records" data-vrt-fold-explicit>
   <div id="porec-type-seg"></div>
-  <div class="filter-bar">
+  <div class="filter-bar" data-vrt-fold-kind="filter">
     <div class="fg"><div class="fl" id="porec-fl-year">年份</div><select class="fi rq-year" data-sys="po"><option value="">全部</option></select></div>
     <div class="fg"><div class="fl" id="porec-fl-month">月份</div>
       <select class="fi rq-month" data-sys="po">
@@ -502,7 +503,7 @@ if(typeof GA==="undefined"){document.write('<scr'+'ipt src="https://saintdou-wen
   </div>
 
   <div id="po-period" style="margin:10px 0"></div>
-  <div class="stats-row" id="po-stats" style="display:none">
+  <div class="stats-row" id="po-stats" style="display:none" data-vrt-fold-kind="cards">
     <div class="stat-card"><div class="stat-label" id="porec-sl-total">總筆數</div><div class="stat-value" id="po-sv-total">0</div></div>
     <div class="stat-card"><div class="stat-label" id="porec-sl-amount">預估總額</div><div class="stat-value" id="po-sv-amount">$0.00</div></div>
     <div class="stat-card"><div class="stat-label" id="porec-sl-approved">已核可</div><div class="stat-value" id="po-sv-approved" style="color:var(--green)">0</div></div>
@@ -510,8 +511,8 @@ if(typeof GA==="undefined"){document.write('<scr'+'ipt src="https://saintdou-wen
     <div class="stat-card"><div class="stat-label" id="porec-sl-rejected">已退件</div><div class="stat-value" id="po-sv-rejected" style="color:var(--red)">0</div></div>
   </div>
 
-  <div class="ga-charts" id="po-charts" style="display:none;margin-bottom:10px"><div class="ga-chart"><div class="ga-chart-t" data-mt="ch_status">狀態 Status</div><div class="ga-chart-box"><canvas id="po-ch-status"></canvas></div></div><div class="ga-chart"><div class="ga-chart-t" data-mt="ch_dept">部門 Dept</div><div class="ga-chart-box"><canvas id="po-ch-dept"></canvas></div></div></div>
-  <div class="rec-wrap" id="po-rec-wrap">
+  <div class="ga-charts" id="po-charts" style="display:none;margin-bottom:10px" data-vrt-fold-kind="charts"><div class="ga-chart"><div class="ga-chart-t" data-mt="ch_status">狀態 Status</div><div class="ga-chart-box"><canvas id="po-ch-status"></canvas></div></div><div class="ga-chart"><div class="ga-chart-t" data-mt="ch_dept">部門 Dept</div><div class="ga-chart-box"><canvas id="po-ch-dept"></canvas></div></div></div>
+  <div class="rec-wrap" id="po-rec-wrap" data-vrt-fold-kind="list">
     <div class="empty-state"><div class="ei">📋</div><div id="porec-empty">選擇條件後點「查詢」 · Select filters and query</div></div>
   </div>
 </div>

@@ -1,6 +1,7 @@
 <!DOCTYPE html>
-<html lang="zh-TW">
+<html data-vrt-group-fold lang="zh-TW">
 <head>
+<script src="https://saintdou-weng.github.io/ac-admin/shared/vrt-group-fold-v1.js?v=20261219.1" defer></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>AC-GA-EXP · 工務設備 Facility</title>
@@ -66,8 +67,8 @@ body{font-family:'DM Sans','Noto Sans TC','Noto Sans Khmer',system-ui,sans-serif
 </div>
 
 <div class="ftabs" id="ftabs"><button class="on" data-f="gen" data-i="tab_gen">⚡ 發電機紀錄</button><button data-f="eq" data-i="tab_eq">🧰 設備／工具</button><button data-f="mep" data-i="tab_mep">💡 水電設施</button><button data-f="use" data-i="tab_use">⏱ 使用時數／柴油核對</button></div>
-<div class="wrap fpane on" id="fp-gen">
-  <div class="kpis" id="kpis"></div>
+<div class="wrap fpane on" id="fp-gen" data-vrt-fold-root="facility-generator" data-vrt-fold-explicit>
+  <div class="kpis" id="kpis" data-vrt-fold-kind="cards"></div>
 
   <div class="sect" data-i="open">現在要盯的事 · Open item</div>
   <div class="now">
@@ -94,7 +95,7 @@ body{font-family:'DM Sans','Noto Sans TC','Noto Sans Khmer',system-ui,sans-serif
 
   <div class="sect" data-i="tlsec">歷年異常與處理 · Timeline</div>
   <div class="chips" id="chips"></div>
-  <div class="tl" id="tl"></div>
+  <div class="tl" id="tl" data-vrt-fold-kind="list"></div>
 
   <div class="src" data-i="src">資料來源：Paul 寄台北（Tina／副總／Nancy）的發電機系列 email，2020–2026。廠商：致立機電（柬埔寨）。照片下方日期＝照片所在 email 的日期。</div>
 </div>

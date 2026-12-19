@@ -1,6 +1,7 @@
 <!DOCTYPE html>
-<html lang="zh-TW">
+<html data-vrt-group-fold lang="zh-TW">
 <head>
+<script src="https://saintdou-weng.github.io/ac-admin/shared/vrt-group-fold-v1.js?v=20261219.1" defer></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="ac-ga-exp-build" content="20260808-4">
@@ -183,7 +184,7 @@ if(typeof GA==="undefined"){document.write('<scr'+'ipt src="https://saintdou-wen
 </div>
 
 <!-- SEC: DAILY -->
-<div class="sec" id="sec-daily">
+<div class="sec" id="sec-daily" data-vrt-fold-root="fuel-daily" data-vrt-fold-explicit>
 <div class="frow">
 <button class="btn btn-g" onclick="navDay(-1)" style="padding:6px 10px;font-size:15px">◀</button>
 <select id="dSel" onchange="renderDaily()"></select>
@@ -192,17 +193,17 @@ if(typeof GA==="undefined"){document.write('<scr'+'ipt src="https://saintdou-wen
 <span id="dMeta" style="font-size:11px;color:#8b95b8;margin-left:auto"></span>
 <button class="btn btn-ex" onclick="exportTab('daily')">⬇ <span class="tl" data-k="excel">Excel</span></button>
 </div>
-<div id="dKpi" class="kpi-strip"></div>
+<div id="dKpi" class="kpi-strip" data-vrt-fold-kind="cards"></div>
 <div class="card"><div class="ct"><span class="tl" data-k="detailTable">當日明細表</span></div>
-<div class="tw"><table><thead id="dHead"></thead><tbody id="dBody"></tbody></table></div></div>
+<div class="tw" data-vrt-fold-kind="list"><table><thead id="dHead"></thead><tbody id="dBody"></tbody></table></div></div>
 <div class="g2">
-<div class="card"><div class="ct">👤 <span class="tl" data-k="catBreak">分類消耗</span></div><div class="chart-box"><canvas id="cDayCat"></canvas></div></div>
-<div class="card"><div class="ct">🚗 <span class="tl" data-k="drvBreak">司機分佈</span></div><div class="chart-box"><canvas id="cDayDrv"></canvas></div></div>
+<div class="card" data-vrt-fold-kind="charts"><div class="ct">👤 <span class="tl" data-k="catBreak">分類消耗</span></div><div class="chart-box"><canvas id="cDayCat"></canvas></div></div>
+<div class="card" data-vrt-fold-kind="charts"><div class="ct">🚗 <span class="tl" data-k="drvBreak">司機分佈</span></div><div class="chart-box"><canvas id="cDayDrv"></canvas></div></div>
 </div>
 </div>
 
 <!-- SEC: WEEKLY -->
-<div class="sec" id="sec-weekly">
+<div class="sec" id="sec-weekly" data-vrt-fold-root="fuel-weekly" data-vrt-fold-explicit>
 <div class="frow">
 <button class="btn btn-g" onclick="navWeek(-1)" style="padding:6px 10px;font-size:15px">◀</button>
 <select id="wSel" onchange="renderWeekly()"></select>
@@ -210,17 +211,17 @@ if(typeof GA==="undefined"){document.write('<scr'+'ipt src="https://saintdou-wen
 <span id="wMeta" style="font-size:11px;color:#8b95b8;margin-left:auto"></span>
 <button class="btn btn-ex" onclick="exportTab('weekly')">⬇ <span class="tl" data-k="excel">Excel</span></button>
 </div>
-<div id="wKpi" class="kpi-strip"></div>
+<div id="wKpi" class="kpi-strip" data-vrt-fold-kind="cards"></div>
 <div class="card"><div class="ct"><span class="tl" data-k="weekTable">本週每日明細</span></div>
-<div class="tw"><table><thead id="wHead"></thead><tbody id="wBody"></tbody></table></div></div>
+<div class="tw" data-vrt-fold-kind="list"><table><thead id="wHead"></thead><tbody id="wBody"></tbody></table></div></div>
 <div class="g2">
-<div class="card"><div class="ct">📊 <span class="tl" data-k="weekChart">本週趨勢</span></div><div class="chart-box"><canvas id="cWeek"></canvas></div></div>
-<div class="card"><div class="ct">🥧 <span class="tl" data-k="weekCat">分類佔比</span></div><div class="chart-box"><canvas id="cWeekCat"></canvas></div></div>
+<div class="card" data-vrt-fold-kind="charts"><div class="ct">📊 <span class="tl" data-k="weekChart">本週趨勢</span></div><div class="chart-box"><canvas id="cWeek"></canvas></div></div>
+<div class="card" data-vrt-fold-kind="charts"><div class="ct">🥧 <span class="tl" data-k="weekCat">分類佔比</span></div><div class="chart-box"><canvas id="cWeekCat"></canvas></div></div>
 </div>
 </div>
 
 <!-- SEC: MONTHLY -->
-<div class="sec" id="sec-monthly">
+<div class="sec" id="sec-monthly" data-vrt-fold-root="fuel-monthly" data-vrt-fold-explicit>
 <div class="frow">
 <button class="btn btn-b" id="btnMon" onclick="setPeriod('month')"><span class="tl" data-k="monReport">月報</span></button>
 <button class="btn btn-g" id="btnYr" onclick="setPeriod('year')"><span class="tl" data-k="yrReport">年報</span></button>
@@ -228,29 +229,29 @@ if(typeof GA==="undefined"){document.write('<scr'+'ipt src="https://saintdou-wen
 <button class="btn btn-ex" onclick="exportTab('period')">⬇ <span class="tl" data-k="excel">Excel</span></button>
 </div>
 <div class="card"><div class="ct" id="pTitle">📆 <span class="tl" data-k="periodTable">月別報表</span></div>
-<div class="tw"><table><thead id="pHead"></thead><tbody id="pBody"></tbody></table></div></div>
-<div class="card"><div class="ct">📈 <span class="tl" data-k="trendChart">趨勢圖</span></div><div class="chart-box"><canvas id="cPeriod"></canvas></div></div>
+<div class="tw" data-vrt-fold-kind="list"><table><thead id="pHead"></thead><tbody id="pBody"></tbody></table></div></div>
+<div class="card" data-vrt-fold-kind="charts"><div class="ct">📈 <span class="tl" data-k="trendChart">趨勢圖</span></div><div class="chart-box"><canvas id="cPeriod"></canvas></div></div>
 </div>
 
 <!-- SEC: COMPARE -->
-<div class="sec" id="sec-compare">
+<div class="sec" id="sec-compare" data-vrt-fold-root="fuel-comparison" data-vrt-fold-explicit>
 <div class="frow">
 <select id="cmpMonth" onchange="renderCompare()"><option value="">所有月份</option></select>
 <select id="cmpCat" onchange="renderCompare()"><option value="">🛢️ 全部</option><option value="driver">🚗 司機</option><option value="forklift">🏗️ 叉車</option><option value="generator">⚡ 發電機</option></select>
 <span id="cmpMeta" style="font-size:11px;color:#8b95b8;margin-left:auto"></span>
 <button class="btn btn-ex" onclick="exportTab('compare')">⬇ <span class="tl" data-k="excel">Excel</span></button>
 </div>
-<div id="cmpKpi" class="kpi-strip"></div>
+<div id="cmpKpi" class="kpi-strip" data-vrt-fold-kind="cards"></div>
 <div class="g2">
-<div class="card"><div class="ct">📊 <span class="tl" data-k="catCompare">分類月度比對</span></div><div class="chart-box"><canvas id="cCmpBar"></canvas></div></div>
-<div class="card"><div class="ct">🥧 <span class="tl" data-k="catRatio">分類佔比</span></div><div class="chart-box"><canvas id="cCmpPie"></canvas></div></div>
+<div class="card" data-vrt-fold-kind="charts"><div class="ct">📊 <span class="tl" data-k="catCompare">分類月度比對</span></div><div class="chart-box"><canvas id="cCmpBar"></canvas></div></div>
+<div class="card" data-vrt-fold-kind="charts"><div class="ct">🥧 <span class="tl" data-k="catRatio">分類佔比</span></div><div class="chart-box"><canvas id="cCmpPie"></canvas></div></div>
 </div>
 <div class="card"><div class="ct">📋 <span class="tl" data-k="cmpDetail">比對明細</span></div>
-<div class="tw"><table><thead id="cmpHead"></thead><tbody id="cmpBody"></tbody></table></div></div>
+<div class="tw" data-vrt-fold-kind="list"><table><thead id="cmpHead"></thead><tbody id="cmpBody"></tbody></table></div></div>
 </div>
 
 <!-- SEC: RECORDS -->
-<div class="sec" id="sec-records">
+<div class="sec" id="sec-records" data-vrt-fold-root="fuel-records" data-vrt-fold-explicit>
 <div class="frow">
 <select id="rCat" onchange="renderRecs()"><option value="">🛢️ 全部</option><option value="driver">🚗 司機</option><option value="forklift">🏗️ 叉車</option><option value="generator">⚡ 發電機</option></select>
 <select id="rMonth" onchange="renderRecs()"><option value="">所有月份</option></select>
@@ -262,7 +263,7 @@ if(typeof GA==="undefined"){document.write('<scr'+'ipt src="https://saintdou-wen
 <button class="btn btn-r" onclick="deleteFiltered()">🗑 <span class="tl" data-k="delFiltered">刪除篩選結果</span></button>
 </div>
 <div class="card" style="padding:0;overflow:hidden">
-<div class="tw"><table><thead id="rHead"></thead><tbody id="rBody"></tbody></table></div>
+<div class="tw" data-vrt-fold-kind="list"><table><thead id="rHead"></thead><tbody id="rBody"></tbody></table></div>
 </div>
 </div>
 

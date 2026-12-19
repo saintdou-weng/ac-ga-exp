@@ -1,6 +1,7 @@
 <!DOCTYPE html>
-<html lang="en">
+<html data-vrt-group-fold lang="en">
 <head>
+<script src="https://saintdou-weng.github.io/ac-admin/shared/vrt-group-fold-v1.js?v=20261219.1" defer></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>AC-GA-EXP · Receiving Report 收貨報告</title>
@@ -285,9 +286,9 @@ if(typeof GA==="undefined"){document.write('<scr'+'ipt src="https://saintdou-wen
 <div class="main">
 
 <!-- PAGE: ITEMS -->
-<div class="page active" id="page-items">
+<div class="page active" id="page-items" data-vrt-fold-root="recv-stock" data-vrt-fold-explicit>
   <div class="section-title" id="st-items">Supply Items Master List</div>
-  <div class="stats-row" id="stats-row"></div>
+  <div class="stats-row" id="stats-row" data-vrt-fold-kind="cards"></div>
   
   <div class="table-wrap">
     <div class="table-header">
@@ -303,7 +304,7 @@ if(typeof GA==="undefined"){document.write('<scr'+'ipt src="https://saintdou-wen
         <option value="ok" data-i="f_ok">OK</option>
       </select>
     </div>
-    <div id="items-view-container">
+    <div id="items-view-container" data-vrt-fold-kind="list">
       <table id="items-table">
         <thead>
           <tr>
@@ -322,7 +323,7 @@ if(typeof GA==="undefined"){document.write('<scr'+'ipt src="https://saintdou-wen
         <tbody id="items-tbody"></tbody>
       </table>
     </div>
-    <div class="pagination" id="items-pagination"></div>
+    <div class="pagination" id="items-pagination" data-vrt-fold-kind="list"></div>
   </div>
 </div>
 
@@ -341,9 +342,9 @@ if(typeof GA==="undefined"){document.write('<scr'+'ipt src="https://saintdou-wen
 </div>
 
 <!-- PAGE: ANALYSIS -->
-<div class="page" id="page-analysis">
+<div class="page" id="page-analysis" data-vrt-fold-root="recv-analytics" data-vrt-fold-explicit>
   <div class="section-title" id="st-analysis" data-i="st_analysis">Analysis & Reports</div>
-  <div class="charts-row" id="charts-row">
+  <div class="charts-row" id="charts-row" data-vrt-fold-kind="charts">
     <div class="chart-card">
       <div class="chart-title" data-i="chart1">Monthly Usage by Category</div>
       <div class="chart-wrap"><canvas id="chart-category"></canvas></div>
@@ -363,7 +364,7 @@ if(typeof GA==="undefined"){document.write('<scr'+'ipt src="https://saintdou-wen
   </div>
   <div class="table-wrap">
     <div class="table-header"><span style="font-weight:700;font-size:13px" data-i="dept_breakdown">Department Breakdown</span></div>
-    <div id="dept-breakdown-content"></div>
+    <div id="dept-breakdown-content" data-vrt-fold-kind="list"></div>
   </div>
 </div>
 
