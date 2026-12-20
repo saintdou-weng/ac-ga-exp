@@ -7,7 +7,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>AC-GA-EXP · Expense Center 費用中心</title>
+<title>PSJ GA-EXP · Expense Center 費用中心</title>
 <script src="shared/xlsx.full.min.js?v=0.18.5-local-20260824" onerror="this.onerror=null;this.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'"></script>
 <script src="shared/chart.umd.min.js?v=4.4.1-local-20260824" onerror="this.onerror=null;this.src='https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js'"></script>
 <script src="https://saintdou-weng.github.io/PSJERP/vrt-ac-look-v1.js?v=20261210.1"></script>
@@ -1290,7 +1290,7 @@ async function expWordExport(){var msg=document.getElementById('exp-word-msg'),b
 </script>
 <script src="shared/ga-expense-persistence.js?v=3.9.23"></script>
 <script>
-GA.boot({header:{sel:'#ga-header',icon:'💰',name:{zh:'Expense Center 費用中心',en:'Expense Center',km:'មជ្ឈមណ្ឌលចំណាយ'},title:{zh:'AC-GA-EXP · Expense Center 費用中心',en:'AC-GA-EXP · Expense Center',km:'AC-GA-EXP · មជ្ឈមណ្ឌលចំណាយ'},version:'v'+GA.PLATFORM_VERSION,cloudKey:'expense',onUpload:expUpload,onDownload:expDownload,onTelegram:expTelegram,onImport:expImport,onExport:expExport}});
+GA.boot({header:{sel:'#ga-header',icon:'💰',name:{zh:'Expense Center 費用中心',en:'Expense Center',km:'មជ្ឈមណ្ឌលចំណាយ'},title:{zh:'PSJ GA-EXP · Expense Center 費用中心',en:'PSJ GA-EXP · Expense Center',km:'PSJ GA-EXP · មជ្ឈមណ្ឌលចំណាយ'},version:'v'+GA.PLATFORM_VERSION,cloudKey:'expense',onUpload:expUpload,onDownload:expDownload,onTelegram:expTelegram,onImport:expImport,onExport:expExport}});
 (function(){var tools=document.querySelector('.ga-hd-tools');if(tools){var b=document.createElement('button');b.className='ga-ico';b.title=GA.T('expManage');b.innerHTML='🗂️<span>'+GA.T('expManage')+'</span>';b.onclick=expDataPanel;var lang=tools.querySelector('.ga-lang');if(lang)tools.insertBefore(b,lang);else tools.appendChild(b);}})();
 EXP_DATA_READY=initExpensePersistence();
 EXP_DATA_READY.then(function(ok){

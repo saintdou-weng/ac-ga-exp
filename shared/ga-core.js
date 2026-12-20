@@ -1425,7 +1425,7 @@ GA.header = function (sel, opt) {
       '<a class="ga-hd-home" href="index.html" data-t-title="home" title="' + GA.T('home') + '">🏠</a>' +
       '<div class="ga-hd-id">' +
         '<div class="ga-hd-name">' + hdName() + '</div>' +
-        '<div class="ga-hd-ver">AC-GA-EXP ' + GA.esc('v'+GA.PLATFORM_VERSION) + '</div>' +
+        '<div class="ga-hd-ver">PSJ GA-EXP ' + GA.esc('v'+GA.PLATFORM_VERSION) + '</div>' +
       '</div>' +
       '<div class="ga-cloud idle" id="ga-cloud"></div>' +
       '<div class="ga-hd-tools">' +

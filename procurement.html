@@ -5,7 +5,7 @@
 <script src="https://saintdou-weng.github.io/ac-admin/shared/vrt-group-fold-v1.js?v=20261219.1" defer></script>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
-<title>AC-GA-EXP · Procurement Center 採購中心</title>
+<title>PSJ GA-EXP · Procurement Center 採購中心</title>
 <script src="shared/xlsx.full.min.js?v=0.18.5-local-20260824" onerror="this.onerror=null;this.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'"></script>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=IBM+Plex+Mono:wght@400;600&display=swap');
@@ -446,7 +446,7 @@ if(typeof GA==="undefined"){document.write('<scr'+'ipt src="https://saintdou-wen
   <!-- Page Tabs -->
 <div id="ga-utilities" role="group" aria-label="頁面工具 · Page utilities" data-noswipe data-fx="off" data-vt="off"></div>
   <div id="page-tabs" data-vrt-menu-order="procurement-tabs">
-    <div class="ptab" onclick="location.href='index.html'" title="AC-GA-EXP Platform" data-pr-title="homeTitle"><span data-pr="tabHome">🏠 平台首頁</span></div>
+    <div class="ptab" onclick="location.href='index.html'" title="PSJ GA-EXP Platform" data-pr-title="homeTitle"><span data-pr="tabHome">🏠 平台首頁</span></div>
     <div class="ptab on" onclick="showPage('po')" id="pt-po" role="tab" tabindex="0" data-vrt-menu-key="po"><span id="tab-po-lbl">📋 採購申請</span></div>
     <div class="ptab" onclick="showPage('inv')" id="pt-inv" role="tab" tabindex="0" data-vrt-menu-key="inv" data-vrt-menu-fixed><span id="tab-inv-lbl">📦 庫存管理</span></div>
     <div class="ptab" onclick="showPage('settings')" id="pt-set" role="tab" tabindex="0" data-vrt-menu-key="settings" data-vrt-menu-fixed><span id="tab-set-lbl">⚙️ 設定</span></div>
@@ -458,7 +458,7 @@ if(typeof GA==="undefined"){document.write('<scr'+'ipt src="https://saintdou-wen
   <div id="header">
     <div class="hdr">
       <div class="hdr-l">
-        <div class="dept" data-pr="dept">AC-GA-EXP · Procurement Center 採購中心</div>
+        <div class="dept" data-pr="dept">PSJ GA-EXP · Procurement Center 採購中心</div>
         <h1 id="htitle">日常用品採購單</h1>
       </div>
       <div class="hdr-r">
@@ -2242,7 +2242,7 @@ function doEditRejected(){
 /* v3.9.26 i18n: static markup (data-pr = text, data-pr-html = markup, data-pr-title / data-pr-ph = attributes).
    Each entry is [zh, en, km]; zh keeps the original text. */
 const PR_I18N={
-  docTitle:["AC-GA-EXP · Procurement Center 採購中心","AC-GA-EXP · Procurement Center","AC-GA-EXP · មជ្ឈមណ្ឌលលទ្ធកម្ម"],
+  docTitle:["PSJ GA-EXP · Procurement Center 採購中心","PSJ GA-EXP · Procurement Center","PSJ GA-EXP · មជ្ឈមណ្ឌលលទ្ធកម្ម"],
   loginH1:["GA Purchase Order","GA Purchase Order","ការបញ្ជាទិញ GA"],
   loginDept:["General Affairs · 總務部","General Affairs","ផ្នែកកិច្ចការទូទៅ"],
   loginName:["姓名 / Name","Name","ឈ្មោះ"],
@@ -2302,7 +2302,7 @@ const PR_I18N={
   sbtn0:["📤 提交申請","📤 Submit","📤 ដាក់ស្នើ"],
   mTitle:["📋 採購清單預覽","📋 Order Preview","📋 មើលបញ្ជីទិញជាមុន"],
   logout:["↩ Logout","↩ Logout","↩ ចាកចេញ"],
-  homeTitle:["AC-GA-EXP Platform","AC-GA-EXP Platform","វេទិកា AC-GA-EXP"]
+  homeTitle:["PSJ GA-EXP Platform","PSJ GA-EXP Platform","វេទិកា PSJ GA-EXP"]
 };
 function PRT(k){const v=PR_I18N[k];return v?L3(v[0],v[1],v[2]):null;}
 function procI18nStatic(){
