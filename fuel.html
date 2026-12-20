@@ -109,12 +109,13 @@ tr:hover td{background:#f5f8f6}
 if(typeof GA==="undefined"){document.write('<scr'+'ipt src="https://saintdou-weng.github.io/ac-ga-exp/shared/ga-core.js?v=20261202dg5"></scr'+'ipt>');document.write('<scr'+'ipt src="https://saintdou-weng.github.io/ac-ga-exp/shared/ga-data.js?v=3.9.26"></scr'+'ipt>');document.write('<scr'+'ipt src="https://saintdou-weng.github.io/ac-ga-exp/shared/ga-import.js?v=20261216-recv"></scr'+'ipt>');document.write('<scr'+'ipt src="https://saintdou-weng.github.io/ac-ga-exp/shared/ga-telegram.js?v=20261112a"></scr'+'ipt>');document.write('<scr'+'ipt src="https://saintdou-weng.github.io/ac-ga-exp/shared/ga-auto-sync.js?v=3.9.25"></scr'+'ipt>');}
 </script>
 
+<link rel="icon" type="image/svg+xml" href="psj-w-brand.svg?v=20261220.1">
 </head>
 <body>
 
 <!-- HEADER -->
 <div class="header">
-<div class="logo">🛢️</div>
+<div class="logo"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="26" height="26" aria-hidden="true" focusable="false" data-psj-w style="display:inline-block;vertical-align:middle;flex:none"><circle cx="32" cy="32" r="29" fill="#14385c" stroke="#78a8cb" stroke-width="2"/><path d="M14.5 22.5 23.2 43 32 28.6 40.8 43 49.5 22.5" fill="none" stroke="#fff" stroke-width="4.3" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
 <div><div class="h-title" id="hTitle">AC-GA-EXP 燃油中心</div><div class="h-sub"><span class="tl" data-k="fuelSub">Fuel Center · Diesel Management</span> · <a href="index.html" style="color:inherit;text-decoration:underline"><span class="tl" data-k="home">🏠 平台首頁</span></a></div></div>
 <div class="h-stats">
 <div class="hstat"><div class="hstat-v" id="hDrv">0</div><div class="hstat-l tl" data-k="hlDrv">司機記錄</div></div>
@@ -315,7 +316,7 @@ if(typeof GA==="undefined"){document.write('<scr'+'ipt src="https://saintdou-wen
 //  I18N
 // ═══════════════════════════════════════════════════════════
 const I18N={
-zh:{hTitle:'VRT 柴油管理系統',hlDrv:'司機記錄',hlFork:'叉車記錄',hlGen:'發電機',hlTot:'總升數',
+zh:{hTitle:'PSJ 柴油管理系統',hlDrv:'司機記錄',hlFork:'叉車記錄',hlGen:'發電機',hlTot:'總升數',
 tUpload:'匯入資料',tDaily:'每日報告',tWeekly:'週統計',tMonthly:'月/年趨勢',tCompare:'分類比對',tRecords:'所有記錄',tSettings:'設定',
 impTitle:'匯入 Excel 資料',parseInfo:'自動解析邏輯：',parseDesc:'司機、叉車、發電機柴油記錄。行車與 ETC 資料請從首頁獨立中心查看。',
 dropLabel:'拖放 Excel 檔案到這裡',dbStatus:'已儲存資料狀況',backup:'備份 JSON',restore:'還原 JSON',
@@ -332,7 +333,7 @@ confirmDel:'確定刪除？',confirmClear:'清除所有資料？無法復原。'
 date:'日期',driver:'司機',plate:'車牌',km:'公里',liters:'升數',from:'出發地',to:'目的地',
 dept:'部門',forklift:'叉車號',startKM:'起始KM',arriveKM:'到達KM',totalKM:'總KM',
 kw:'千瓦',hours:'時數',machine:'機組',remarks:'備註',inspector:'檢查人',total:'合計',avg:'平均'},
-en:{hTitle:'VRT Diesel Management System',hlDrv:'Driver Rec',hlFork:'Forklift Rec',hlGen:'Generator',hlTot:'Total L',
+en:{hTitle:'PSJ Diesel Management System',hlDrv:'Driver Rec',hlFork:'Forklift Rec',hlGen:'Generator',hlTot:'Total L',
 tUpload:'Import Data',tDaily:'Daily Report',tWeekly:'Weekly Stats',tMonthly:'Monthly/Yearly',tCompare:'Category Compare',tRecords:'All Records',tSettings:'Settings',
 impTitle:'Import Excel Data',parseInfo:'Auto-parse Logic:',parseDesc:'Driver, Forklift and Generator diesel records. Open the separate Transportation and ETC centers from Home.',
 dropLabel:'Drop Excel files here',dbStatus:'Saved Data Status',backup:'Backup JSON',restore:'Restore JSON',
@@ -349,7 +350,7 @@ confirmDel:'Delete?',confirmClear:'Clear all data? Cannot be undone.',records:'r
 date:'Date',driver:'Driver',plate:'Plate',km:'KM',liters:'Liters',from:'From',to:'To',
 dept:'Dept',forklift:'Forklift#',startKM:'Start KM',arriveKM:'Arrive KM',totalKM:'Total KM',
 kw:'KW',hours:'Hours',machine:'Machine',remarks:'Remarks',inspector:'Inspector',total:'Total',avg:'Avg'},
-km:{hTitle:'\u179A\u1794\u17B6\u1799\u1780\u17B6\u179A\u178E\u17CD\u1794\u17D2\u179A\u17C1\u1784 VRT',hlDrv:'\u1780\u17C6\u178E\u178F\u17CB\u178F\u17D2\u179A\u17B6\u17A2\u17D2\u1793\u1780\u1794\u17BE\u1780',hlFork:'\u179A\u17C1\u179C\u17B6\u1791\u17D0\u179A',hlGen:'\u1798\u17C9\u17B6\u179F\u17CA\u17B8\u1793',hlTot:'\u179F\u179A\u17BB\u1794\u179B\u17B8\u178F\u17D2\u179A',
+km:{hTitle:'\u179A\u1794\u17B6\u1799\u1780\u17B6\u179A\u178E\u17CD\u1794\u17D2\u179A\u17C1\u1784 PSJ',hlDrv:'\u1780\u17C6\u178E\u178F\u17CB\u178F\u17D2\u179A\u17B6\u17A2\u17D2\u1793\u1780\u1794\u17BE\u1780',hlFork:'\u179A\u17C1\u179C\u17B6\u1791\u17D0\u179A',hlGen:'\u1798\u17C9\u17B6\u179F\u17CA\u17B8\u1793',hlTot:'\u179F\u179A\u17BB\u1794\u179B\u17B8\u178F\u17D2\u179A',
 tUpload:'\u1793\u17B6\u17C6\u1785\u17BC\u179B\u1791\u17B7\u1793\u17D2\u1793\u1793\u17D0\u1799',tDaily:'\u179A\u1794\u17B6\u1799\u1780\u17B6\u179A\u178E\u17CD\u1794\u17D2\u179A\u1785\u17B6\u17C6\u1790\u17D2\u1784\u17C3',tWeekly:'\u179F\u1794\u17D2\u178F\u17B6\u17A0\u17CD',tMonthly:'\u1781\u17C2/\u1786\u17D2\u1793\u17B6\u17C6',tCompare:'\u1794\u17D2\u179A\u17C0\u1794\u1792\u17C0\u1794',tRecords:'\u1780\u17C6\u178E\u178F\u17CB\u178F\u17D2\u179A\u17B6\u1791\u17B6\u17C6\u1784\u17A2\u179F\u17CB',tSettings:'\u1780\u17B6\u179A\u1780\u17C6\u178E\u178F\u17CB',
 impTitle:'\u1793\u17B6\u17C6\u1785\u17BC\u179B Excel',parseInfo:'\u178F\u179A\u17D2\u1780\u17C2\u179C\u17B7\u1797\u17B6\u1782\u17D6',parseDesc:'\u179F\u17D2\u179C\u17D0\u1799\u179A\u1780\u179F\u17D2\u179C\u17D0\u1799\u1794\u17D2\u179A\u17C1\u1784\u17A2\u17D2\u1793\u1780\u1794\u17BE\u1780 \u179A\u17C1\u179C\u17B6\u1791\u17D0\u179A \u1798\u17C9\u17B6\u179F\u17CA\u17B8\u1793\u1795\u17D2\u179F\u17C1\u1784\u17D7',
 dropLabel:'\u17A2\u17BC\u179F\u17A0\u17BE\u179A\u17AF\u1780\u179F\u17B6 Excel',dbStatus:'\u179F\u17D2\u1790\u17B6\u1793\u1797\u17B6\u1796\u1791\u17B7\u1793\u17D2\u1793\u1793\u17D0\u1799',backup:'\u1794\u1798\u17D2\u179A\u17BB\u1784 JSON',restore:'\u179F\u17D2\u178F\u17B6\u179A JSON',
