@@ -371,7 +371,7 @@ SI.readPhoto = function (file) {
     return S.read(file, {
       fields: fields, smartModule: 'generic', title: 'GA repair, purchase or receiving / issue form', dateOptional: true,
       identities: ['item', 'issue'], detailKeys: ['qty', 'location'],
-      smartHint: 'General Affairs form: repair request (problem, location) or purchase / temporary purchase (item, quantity, unit, price), or a store receiving / issue slip. In/Out: Receive for goods received into store (收貨, 入庫), Issue for goods handed out (領用, 出庫); leave In/Out empty on repair and purchase forms. One row per item or problem. Do not read signatures or names of checkers. Copy text exactly, including Khmer. Leave a field empty if it is not on the form.'
+      smartHint: 'General Affairs form: repair request (problem, location) or purchase / temporary purchase (item, quantity, unit, price), or a store receiving / issue slip. In/Out: Receive for goods received into store (收貨, 入庫), Issue for goods handed out (領用, 出庫); leave In/Out empty on repair and purchase forms. One row per item or problem. Qty = how many; numbers in size/pack (50 PCS/box, 320g, 2500ml) go to Spec. Keep words that tell same-name lines apart (short/long) in Item. Do not read signatures or names of checkers. Copy text exactly, including Khmer. Leave a field empty if not on the form.'
     });
   }).then(function (pages) {
     var rows = [].concat.apply([], pages.map(function (p) { return p.rows || []; }));
