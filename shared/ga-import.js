@@ -133,9 +133,12 @@ function findHeaderRow(rows) {
   }
   return best;
 }
-function headerCells(rows, hi) {
+function headerCells(rows, hi, oneRow) {
   if (hi < 0) return [];
   var a = (rows[hi] || []).map(norm);
+  /* 12/26：照片轉出的表只有一列表頭。下一列是資料（50 PCS/box），接上去會變成 spec50pcsbox，
+     數量欄再用「含 pcs」錯配到規格欄，把 50PCS/box 讀成 50、70GSM. 5PCS 讀成 70.5。 */
+  if (oneRow) return a;
   // 表頭常跨兩列（例：上列 Received、下列 Date）→ 合併下一列補強
   var b = (rows[hi + 1] || []).map(norm);
   return a.map(function (v, i) {
@@ -366,6 +369,10 @@ SI.readPhoto = function (file) {
   return loadScan().then(function (S) {
     var fields = PHOTO_COLS.map(function (c) {
       if (c[0] === 'inout') return { key: 'inout', label: 'In/Out', type: 'text', alias: ['In/Out', 'Receive/Issue', '收/發', '收貨/領用', 'IN', 'OUT'] };
+      /* 12/26：收貨單的 Quantity 欄下分 Order／Receive，AI 會把規格裡的數字（50PCS/box、70GSM. 5PCS）當數量；
+         數量欄名寫清楚是「幾個」，規格欄名寫清楚是包裝／尺寸。 */
+      if (c[0] === 'qty') return { key: 'qty', label: 'Qty (how many: the Receive count, else the Order count; never the pack size)', type: 'number', alias: ['Qty', 'Quantity', 'Receive', 'Order', '數量', '實收'] };
+      if (c[0] === 'spec') return { key: 'spec', label: 'Spec (size / pack, e.g. 50PCS/box, 320g, 2500ml)', type: 'text', alias: ['Spec', 'Specification', 'Size', '規格'] };
       return { key: c[0], label: c[1], type: c[0] === 'date' ? 'date' : ['qty', 'price', 'amount'].indexOf(c[0]) >= 0 ? 'number' : 'text', alias: [c[1]] };
     });
     return S.read(file, {
@@ -440,7 +447,7 @@ SI.scan = function (files) {
         var hi = findHeaderRow(rows);
         var ctx = {
           fileName: f.name, sheetName: sn, rows: rows,
-          headerRow: hi, headers: headerCells(rows, hi), workbook: wb,
+          headerRow: hi, headers: headerCells(rows, hi, !!wb._fromPhoto), workbook: wb,
           rowOffset:XLSX.utils.decode_range(ws['!ref']).s.r,columnOffset:XLSX.utils.decode_range(ws['!ref']).s.c
         };
         var det = SI.detect(ctx);
