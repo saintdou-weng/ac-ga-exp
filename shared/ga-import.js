@@ -133,9 +133,12 @@ function findHeaderRow(rows) {
   }
   return best;
 }
-function headerCells(rows, hi) {
+function headerCells(rows, hi, oneRow) {
   if (hi < 0) return [];
   var a = (rows[hi] || []).map(norm);
+  /* 12/26：照片轉出的表只有一列表頭。下一列是資料（50 PCS/box），接上去會變成 spec50pcsbox，
+     數量欄再用「含 pcs」錯配到規格欄，把 50PCS/box 讀成 50、70GSM. 5PCS 讀成 70.5。 */
+  if (oneRow) return a;
   // 表頭常跨兩列（例：上列 Received、下列 Date）→ 合併下一列補強
   var b = (rows[hi + 1] || []).map(norm);
   return a.map(function (v, i) {
@@ -383,13 +386,6 @@ SI.readPhoto = function (file) {
       var why = pages.map(function (p) { return p.error || p.smartError || ''; }).filter(Boolean)[0] || '';
       throw new Error(L3('照片沒有讀到資料，請拍清楚一點或改用 Excel', 'No rows were read from the photo. Take a clearer photo or use Excel', 'មិនបានអានទិន្នន័យពីរូបថត') + (why ? '（' + why + '）' : ''));
     }
-    /* 數量剛好等於規格裡的數字（50PCS/box→50、70GSM. 5PCS→70.5）就是讀錯欄：留空，讓人看照片填，不放錯的數字進去。 */
-    rows.forEach(function (r) {
-      var sp = String(r.spec == null ? '' : r.spec), q = String(r.qty == null ? '' : r.qty).trim();
-      if (!q || !/[a-z]/i.test(sp)) return;
-      var digits = sp.replace(/[^\d.]/g, ''), lead = (sp.match(/\d+(?:\.\d+)?/) || [''])[0];
-      if (q === lead || q === digits) r.qty = '';
-    });
     var wb = XLSX.utils.book_new();
     function add(name, list) {
       if (!list.length) return;
@@ -451,7 +447,7 @@ SI.scan = function (files) {
         var hi = findHeaderRow(rows);
         var ctx = {
           fileName: f.name, sheetName: sn, rows: rows,
-          headerRow: hi, headers: headerCells(rows, hi), workbook: wb,
+          headerRow: hi, headers: headerCells(rows, hi, !!wb._fromPhoto), workbook: wb,
           rowOffset:XLSX.utils.decode_range(ws['!ref']).s.r,columnOffset:XLSX.utils.decode_range(ws['!ref']).s.c
         };
         var det = SI.detect(ctx);
