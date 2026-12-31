@@ -933,7 +933,9 @@ let lang=(typeof GA !== 'undefined' && GA.lang)||'zh', cu=null, activeCat="clean
 /* 2026-12-31 Paul：採購月份要能選年份（12 月申請明年 1 月、補以前沒在線上申請的月份）。curYear＝採購單的年份；YEAR＝庫存帳的年份，兩個分開。
    舊的雲端資料沒有年份 → 取離今天最近的那一年。 */
 function procStateYear(s){const y=Number(s&&s.curYear);if(Number.isInteger(y)&&y>=2020&&y<=2100)return y;const n=new Date(),now=n.getFullYear()*12+n.getMonth(),m=Number(s&&s.curMonth)||0;return [n.getFullYear(),n.getFullYear()-1,n.getFullYear()+1].sort((a,b)=>Math.abs(a*12+m-now)-Math.abs(b*12+m-now))[0];}
-function procYearList(){const a=[];for(let y=Math.min(YEAR-2,curYear);y<=Math.max(YEAR+1,curYear);y++)a.push(y);return a;}
+function procYearList(){const a=[];for(let y=Math.min(YEAR-2,curYear);y<=Math.max(YEAR+5,curYear);y++)a.push(y);return a;}
+/* 送單時月份就已經過了＝補單，照常審查；其他沒審完、月份已過的才算過期（和雲端同一規則，送單時間在 poId 裡） */
+function procIsExpired(po){const st=String(po&&po.status||'').toUpperCase();if(st!=='SUBMITTED'&&st!=='VERIFIED')return false;const k=Number(po.year)*12+Number(po.month),t=Number(String(po.poId||'').replace(/^PO_/,''));if(t>1e12){const s=new Date(t);if(k<s.getFullYear()*12+s.getMonth())return false;}return procIsPast(Number(po.year),Number(po.month));}
 function procIsPast(y,m){const n=new Date();return y*12+m<n.getFullYear()*12+n.getMonth();}
 /* 讀採購紀錄：今年、採購單那年，跨年時加上前後一年 */
 async function procFetchYears(action,extra){
@@ -1249,7 +1251,7 @@ function _procDefaultPeriod(){const d=new Date(),k=d.getFullYear()*12+d.getMonth
 function _procUseDefault(){const p=_procDefaultPeriod();curYear=p.y;curMonth=p.m;}
 function _procMonthHint(m,y=curYear){
   const now=new Date(),cm=now.getMonth();
-  if(procIsPast(y,m)) return L3(`⚠️ 「${y} ${MN(m)}」是過去的月份：可以存草稿，但雲端會自動關閉過去月份的採購單，目前還不能送審。`,`⚠️ "${MO[m]} ${y}" is a past month. You can save a draft, but the cloud closes past-month POs automatically, so it cannot be submitted yet.`,`⚠️ "${MK[m]} ${y}" ជាខែកន្លងផុត។ អាចរក្សាទុកសេចក្តីព្រាង តែមិនទាន់អាចដាក់ស្នើបានទេ។`);
+  if(procIsPast(y,m)) return L3(`📝 「${y} ${MN(m)}」是過去的月份，會當成「補單」，照常審查和核可。`,`📝 "${MO[m]} ${y}" is a past month: it will be handled as a late entry and reviewed as usual.`,`📝 "${MK[m]} ${y}" ជាខែកន្លងផុត៖ នឹងចាត់ទុកជាការបំពេញយឺត ហើយត្រួតពិនិត្យធម្មតា។`);
   if(y===now.getFullYear()&&m===cm&&now.getDate()>10) return L3(`⚠️ 現在已過月初，月採購單通常是申請「${MN((cm+1)%12)}」。確定要申請本月「${MN(m)}」？`,`⚠️ It is past the start of the month — a monthly PO is usually for "${MO[(cm+1)%12]}". Request this month ("${MO[m]}") anyway?`,`⚠️ ហួសដើមខែហើយ — ជាធម្មតាស្នើសម្រាប់ "${MK[(cm+1)%12]}"។`);
   return '';
 }
@@ -1442,11 +1444,10 @@ function renderPOHistory() {
     container.innerHTML = `<div style="color:var(--text3);font-size:12px;padding:12px">── ${L3("今年暫無記錄","No records this year","មិនទាន់មានកំណត់ត្រាក្នុងឆ្នាំនេះ")} ──</div>`;
     return;
   }
-  const _realKey=(new Date().getFullYear())*12+new Date().getMonth(); // v3.9.28
   const sorted = [...poHistoryData].reverse();
   container.innerHTML = sorted.map(po => {
     const _pending=(po.status==='SUBMITTED'||po.status==='VERIFIED');
-    const _expired=_pending && (Number(po.year)*12+Number(po.month) < _realKey); // past-month, never finished
+    const _expired=procIsExpired(po); // past-month, never finished
     const st = _expired
       ? {label:L3("⏱ 已過期（未完成，已關閉）","⏱ Expired (unfinished, closed)","⏱ ផុតកំណត់ (មិនបានបញ្ចប់)"), color:"var(--text3)"}
       : (statusMap[po.status] || {label: po.status, color:"var(--text2)"});
@@ -2515,13 +2516,12 @@ async function _procReconcileCurrentFromHistory(){
     /* v3.9.29: reviewers (Phea / Manager / Paul) open the PO that is waiting for them even when
        their own device has no local copy of it. */
     if(!po && cu && ["verifier","approver","owner"].includes(cu.role) && poStatus==='draft' && totalN()===0){
-      const rk=(new Date().getFullYear())*12+new Date().getMonth();
       const want=cu.role==='verifier'?['SUBMITTED']:cu.role==='approver'?['VERIFIED']:['SUBMITTED','VERIFIED'];
-      const live=poHistoryData.filter(x=>want.includes(String(x.status).toUpperCase())&&(Number(x.year)*12+Number(x.month)>=rk));
+      const live=poHistoryData.filter(x=>want.includes(String(x.status).toUpperCase())&&!procIsExpired(x));
       if(live.length) po=live[live.length-1];
     }
     if(!po) return;
-    if(String(po.status).toUpperCase()==='EXPIRED'||((String(po.status).toUpperCase()==='SUBMITTED'||String(po.status).toUpperCase()==='VERIFIED')&&(Number(po.year)*12+Number(po.month)<(new Date().getFullYear())*12+new Date().getMonth()))){
+    if(String(po.status).toUpperCase()==='EXPIRED'||procIsExpired(po)){
       /* v3.9.29: the local PO expired (its month passed before approval) → start a fresh draft for the right month */
       if(poStatus!=='draft'&&String(submitAckId)===String(po.poId||'')){
         clearPOState(); _procUseDefault(); saveState(); render();
@@ -2530,9 +2530,7 @@ async function _procReconcileCurrentFromHistory(){
       return;
     }
     // v3.9.28: an unfinished PO whose month has already passed is treated as expired/closed — do not adopt it as the active PO (so the applicant is free to start a new month).
-    const _rk=(new Date().getFullYear())*12+new Date().getMonth();
-    const _ps=String(po.status).toUpperCase();
-    if((_ps==='SUBMITTED'||_ps==='VERIFIED') && (Number(po.year)*12+Number(po.month) < _rk)){ return; }
+    if(procIsExpired(po)){ return; }
     // Repair the exact current PO if old code recorded Pending but Telegram never got the review message.
     if((String(po.status).toUpperCase()==='SUBMITTED'||String(po.status).toUpperCase()==='VERIFIED')&&!po.groupMessageId){
       try{ po=await _procEnsureTelegram(po); }catch(e){ console.warn('Telegram repair failed',e); }
@@ -2548,8 +2546,7 @@ async function doSubmit(forceRetry){
   }
   // v3.9.28: monthly PO is for the UPCOMING month — warn if a past month was picked.
   {
-    /* 雲端會把過去月份的採購單自動關閉，送出去只會變成「已過期」→ 先擋下來，草稿保留 */
-    if(procIsPast(curYear,curMonth)&&poStatus==="draft"){ try{GA.toast(_procMonthHint(curMonth),'warn');}catch(_){alert(_procMonthHint(curMonth));} return; }
+    if(procIsPast(curYear,curMonth)&&poStatus==="draft"){ if(!confirm(_procMonthHint(curMonth)+"\n\n"+L3("確定要送審這張補單嗎？","Submit this late entry?","ដាក់ស្នើការបំពេញយឺតនេះឬ?"))) return; }
   }
   { /* v3.9.29: late in the month, remind that the monthly PO is normally for next month */
     const _n=new Date();

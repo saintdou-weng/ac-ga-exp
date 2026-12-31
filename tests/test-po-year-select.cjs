@@ -27,10 +27,12 @@ async function setup(now){
   assert($('mmeta')&&w.eval('generatePONumber()').startsWith('PO-2027-01-'));
   w.eval("_procWithSession=async f=>f();openMod=()=>{};");await w.doSubmit();assert.equal(submits.length,1);assert.equal(submits[0].year,2027);assert.equal(submits[0].month,0);
   db.push(po('PO-JAN27',2027,0,'SUBMITTED'));years=[];await w.eval('loadPOHistory()');assert(w.eval('poHistoryData').some(x=>x.poId==='PO-JAN27'),'reviewer list includes next January');assert.equal(w.eval('poHistoryData.length'),2);
-  // past month: draft allowed, submission stopped, source follows the chosen month
+  // past month: late entry, source follows the chosen month
   w.eval("poStatus='draft';submitAckId='';curYear=2026;curMonth=11;");await w.procDraftOpen(false);$('po-work-year').value='2026';$('po-work-month').value='5';$('po-work-month').onchange();
   assert($('po-work-source').selectedOptions[0].textContent.includes('PO-DEC25'));assert(/過去的月份/.test($('po-work-message').textContent));
-  $('po-work-copy').click();$('po-work-reviewed').checked=true;await $('po-work-save').onclick();assert.equal(w.eval('curMonth'),5);const n=submits.length;await w.doSubmit();assert.equal(submits.length,n,'past month is not submitted');assert.equal(w.eval('poStatus'),'draft');
+  $('po-work-copy').click();$('po-work-reviewed').checked=true;await $('po-work-save').onclick();assert.equal(w.eval('curMonth'),5);const n=submits.length;w.confirm=()=>false;await w.doSubmit();assert.equal(submits.length,n,'late entry asks first');w.confirm=()=>true;await w.doSubmit();assert.equal(submits.length,n+1);assert.equal(submits.at(-1).year,2026);assert.equal(submits.at(-1).month,5);w.eval("poStatus='draft'");
+  const T=new Date(2026,11,31).getTime();assert.equal(w.eval("procIsExpired({status:'SUBMITTED',year:2026,month:5,poId:'PO_"+T+"'})"),false,'late entry stays open');assert.equal(w.eval("procIsExpired({status:'SUBMITTED',year:2026,month:10,poId:'PO_"+new Date(2026,10,3).getTime()+"'})"),true,'normal unfinished PO still expires');
+  assert.deepEqual([...$('ysel').options].map(o=>o.value),['2024','2025','2026','2027','2028','2029','2030','2031']);
   // restore keeps the year
   await w.procDraftOpen(true);assert.equal($('po-work-year').value,'2026');assert.equal($('po-work-month').value,'5');
   // header pickers
@@ -40,5 +42,5 @@ async function setup(now){
   assert.equal(w.eval('procStateYear({curMonth:11})'),2026,'old December state without a year stays in 2026');assert.equal(w.eval('procStateYear({curMonth:0})'),2027);assert.equal(w.eval('procStateYear({curMonth:0,curYear:2026})'),2026);
   assert.deepEqual(JSON.parse(w.eval('JSON.stringify(_procDefaultPeriod())')),{y:2027,m:0});
  }finally{j.close();}
- console.log('PASS PO year + month: December to next January, history across years, past-month draft kept but not submitted, restore, old state without a year');
+ console.log('PASS PO year + month: December to next January, history across years, past-month late entry submitted after confirmation, normal expiry kept, restore, old state without a year');
 })().catch(e=>{console.error(e);process.exitCode=1;});
