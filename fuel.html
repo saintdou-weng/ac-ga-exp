@@ -581,7 +581,7 @@ for(const sn of monthSheets){
   
   // Detect month from title row or sheet name
   const titleStr=String(raw[0]?.[0]||'').toLowerCase()+' '+sn.toLowerCase();
-  let year=2026,month=-1;
+  let year=new Date().getFullYear(),month=-1; /* 檔名、標題都沒寫年份時用今年 */
   const yrMatch=titleStr.match(/(\d{4})/);if(yrMatch)year=parseInt(yrMatch[1]);
   for(const[mk,mv]of Object.entries(MON_MAP)){if(titleStr.includes(mk)){month=mv;break}}
   if(month<0)continue;

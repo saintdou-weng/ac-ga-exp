@@ -831,7 +831,7 @@ updateTs();setInterval(updateTs,1000);
 (function(){
   const cur=new Date().getFullYear();
   document.querySelectorAll('.rq-year').forEach(sel=>{
-    for(let y=cur;y>=2024;y--){const o=document.createElement('option');o.value=y;o.textContent=y;sel.appendChild(o);}
+    for(let y=Math.max(2030,cur+3);y>=2024;y--){const o=document.createElement('option');o.value=y;o.textContent=y;sel.appendChild(o);}
     sel.value=cur;
   });
 })();

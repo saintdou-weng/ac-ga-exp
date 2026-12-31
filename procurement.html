@@ -526,6 +526,7 @@ if(typeof GA==="undefined"){document.write('<scr'+'ipt src="https://saintdou-wen
       <div style="background:var(--blue-bg);border:1px solid var(--blue-border);border-radius:8px;
         padding:6px 12px;font-size:11px;color:var(--blue);display:flex;align-items:center;gap:6px">
         <span id="inv-ref-label">📋 <span id="inv-ref-txt">申請月份：</span></span>
+        <select id="inv-year" aria-label="Year 年份" onchange="setInvYear(this.value)" style="background:transparent;border:none;color:var(--blue);font-size:11px;font-weight:700;cursor:pointer"></select>
         <select id="po-month-ref" style="background:transparent;border:none;color:var(--blue);
           font-size:11px;font-weight:700;cursor:pointer;outline:none" onchange="onPoMonthRefChange(+this.value)"></select>
         <span id="inv-arrow">→</span>
@@ -779,10 +780,13 @@ async function loadStateCloud(){
   return false;
 }
 
+const invYearLoaded={},invAuto={}; /* invAuto：雲端還沒讀到之前先算出來的月份，讀到後要重算，免得期初變 0 */
 async function loadInvCloud(year){
   try{
     const json=await GA.gasGet('getInventory',{year:year});
     if(json.ok&&json.data){
+      Object.keys(invAuto).filter(k=>+k.slice(0,4)>=year).forEach(k=>{delete invRecords[k];delete invAuto[k];});
+      invYearLoaded[year]=true;
       Object.entries(json.data).forEach(([month,items])=>{
         const key=`${year}_${month}`;
         invRecords[key]=items;
@@ -924,7 +928,8 @@ const ITEM_KM={4:"ម្សៅក្មេង",8:"ថង់សំរាមធំ
 const CAT_KM={Cleaning:"សម្ភារៈអនាម័យ",Stationery:"សម្ភារៈការិយាល័យ",Toner:"ទឹកខ្មៅព្រីន / ឧបករណ៍"};
 function IN(it){if(!it)return "";return L3(it.cn||it.name,it.name,it.nameKm||(typeof it.id==="number"?ITEM_KM[it.id]:null));}
 function CN(d){return L3(d.lz,d.le,d.lk||CAT_KM[d.le]);}
-const YEAR=new Date().getFullYear();
+const REAL_YEAR=new Date().getFullYear();
+let YEAR=REAL_YEAR; /* 庫存帳正在看的年份；只有庫存頁可以切換，離開就回到今年 */
 
 // ════════════════════════════════
 // STATE
@@ -1031,6 +1036,7 @@ function getInvMonth(m,y=YEAR){
   // Only carry from prev month if this month has NO data at all from cloud
   const hasCloudData=Object.keys(invRecords[key]).length>0;
   if(!hasCloudData){
+    if(!invYearLoaded[y]||(m===0&&!invYearLoaded[y-1])) invAuto[key]=1;
     // Carry prev month close → this month open (one month only)
     const prevM=(m+11)%12; const prevY=m===0?y-1:y;
     const prevKey=getMonthKey(prevM,prevY);
@@ -1043,7 +1049,8 @@ function getInvMonth(m,y=YEAR){
     // Month has cloud data - only fill in missing items (new items added later)
     allItms.forEach(i=>{
       if(!invRecords[key][i.id])
-        invRecords[key][i.id]={open:0,purchase:0,used:0,close:0,note:""};
+        { const pc=y>=2027?(invRecords[getMonthKey((m+11)%12,m===0?y-1:y)]||{})[i.id]?.close||0:0; /* 2027 起：這個月還沒有的品項，期初接上個月期末 */
+          invRecords[key][i.id]={open:pc,purchase:0,used:0,close:pc,note:""}; }
     });
   }
   return invRecords[key];
@@ -1082,7 +1089,18 @@ const getSafety=(id)=>{
 // ════════════════════════════════
 // PAGE NAVIGATION
 // ════════════════════════════════
+/* 庫存頁的年份：2027 年還要能打開 2026 年 12 月盤點 */
+function invYearSync(){const s=document.getElementById("inv-year");if(!s)return;const ys=[];for(let y=2026;y<=Math.max(2030,REAL_YEAR+3);y++)ys.push(y);
+  s.innerHTML=ys.map(y=>`<option value="${y}">${y}</option>`).join("");s.value=YEAR;}
+async function setInvYear(y){
+  if(Object.keys(invDirtyMonths).length&&!confirm(L3("還有沒按儲存的庫存修改，切換年份前要先儲存嗎？按「取消」回去儲存；按「確定」直接切換。","Unsaved stock changes. Cancel to go back and save, OK to switch anyway.","មានការកែស្តុកមិនទាន់រក្សាទុក។ បោះបង់ = ត្រឡប់ទៅរក្សាទុក។"))){invYearSync();return;}
+  YEAR=+y;invYearSync();if(!invYearLoaded[YEAR-1])await loadInvCloud(YEAR-1);if(!invYearLoaded[YEAR])await loadInvCloud(YEAR);
+  renderInv();loadPOHistory();
+}
+/* 收貨／領用記在哪一年，庫存就改哪一年（1 月補登 12 月的收貨也會進 12 月的帳） */
+function invWithYear(y,fn){if(!y||y===YEAR||!invYearLoaded[y])return fn();const keep=YEAR;YEAR=y;try{return fn()}finally{YEAR=keep}}
 function showPage(p){
+  if(p!=="inv"&&YEAR!==REAL_YEAR)YEAR=REAL_YEAR;
   document.querySelectorAll(".page").forEach(el=>el.classList.remove("on"));
   document.querySelectorAll(".ptab").forEach(el=>el.classList.remove("on"));
   document.getElementById("page-"+p).classList.add("on");
@@ -1092,7 +1110,7 @@ function showPage(p){
     recv:lang==="zh"?"收貨紀錄":lang==="km"?"ការទទួល":"Receive Records",
     anly:lang==="zh"?"採購分析":lang==="km"?"ការវិភាគ":"Procurement Analytics"};
   document.getElementById("htitle").textContent=titles[p]||titles.po;
-  if(p==="inv"){ syncInvMonthDisplay(); renderInv(); loadPOHistory(); }
+  if(p==="inv"){ invYearSync(); syncInvMonthDisplay(); renderInv(); loadPOHistory(); }
   if(p==="settings") renderSettings();
   if(p==="recv") renderRecv();
   if(p==="anly"){ loadPOHistory(); renderAnalytics(); }
@@ -1266,10 +1284,10 @@ function bootApp(){
 
   // PO month reference selector for inventory
   const ims=document.getElementById("po-month-ref");
-  ims.innerHTML=MO.map((m,i)=>`<option value="${i}"${i===curMonth?" selected":""}>${MN(i)} ${YEAR}</option>`).join("");
+  ims.innerHTML=MO.map((m,i)=>`<option value="${i}"${i===curMonth?" selected":""}>${MN(i)}</option>`).join("");
   invDisplayMonth=procInvRef();
   // Load inventory from Sheets
-  loadInvCloud(YEAR).then(()=>renderInv());
+  loadInvCloud(YEAR-1).then(()=>loadInvCloud(YEAR)).then(()=>{renderInv();render();}); /* 先讀去年：1 月的期初要接 12 月期末 */
 
   const rc=RC[cu.role];
   const av=document.getElementById("uav");
@@ -2368,7 +2386,7 @@ function setL(l){
   if(setSaveLbl) setSaveLbl.textContent=L3("💾 儲存設定","💾 Save Settings","💾 រក្សាទុកការកំណត់");
   // Update po-month-ref options
   const pmr=document.getElementById("po-month-ref");
-  if(pmr){ const cur=+pmr.value; pmr.innerHTML=MO.map((m,i)=>`<option value="${i}"${i===cur?" selected":""}>${MN(i)} ${YEAR}</option>`).join(""); }
+  if(pmr){ const cur=+pmr.value; pmr.innerHTML=MO.map((m,i)=>`<option value="${i}"${i===cur?" selected":""}>${MN(i)}</option>`).join(""); }
   syncInvMonthDisplay();
   // Update tab labels
   const miLbl=document.getElementById("manage-items-lbl"); if(miLbl) miLbl.textContent=L3("新增/刪除物品","Add/Remove Items","បន្ថែម / ដកមុខទំនិញ");
@@ -2627,7 +2645,7 @@ async function doApprove(ok){
     try{GA.toast(L3('✅ 正在同步核可結果…','✅ Syncing approval…','✅ កំពុងធ្វើសមកាលកម្មលទ្ធផលអនុម័ត…'));}catch(_){ }
     const d=await _procPost('procDecision',{poId:po.poId,decision:ok?'approve':'reject',lang:lang});
     if(d&&d.po) _procApplyServerPO(d.po);
-    await Promise.all([loadPOHistory(),loadInvCloud(YEAR)]);
+    await loadInvCloud(YEAR-1); await Promise.all([loadPOHistory(),loadInvCloud(YEAR)]);
     render(); renderModalBody();
     try{GA.toast(ok?(L3('✅ 已核可，群組通知與正式 PO 已同步','✅ Approved; group notification and PO synced','✅ បានអនុម័ត ការជូនដំណឹងក្រុម និង PO ផ្លូវការបានធ្វើសមកាលកម្ម')):(L3('❌ 已拒絕並通知群組','❌ Rejected and group updated','❌ បានបដិសេធ ហើយជូនដំណឹងក្រុម')));}catch(_){ }
   }catch(e){
@@ -3420,6 +3438,7 @@ initLogin();
   function commitSim(sim){invRecords=sim.db;sim.months.forEach(function(m){var k=getMonthKey(m,YEAR);try{saveInvCloud(YEAR,m,invRecords[k]||{})}catch(e){console.warn('saveInvCloud',e)}});}
   function duplicate(id,date,type,itemId,qty,dept){return (recvLog||[]).find(function(x){return String(x.id)!==String(id||'')&&x.date===date&&x.type===type&&String(x.itemId)===String(itemId)&&n(x.qty)===n(qty)&&String(x.dept||'').trim().toLowerCase()===String(dept||'').trim().toLowerCase()});}
   window.procInventorySimulation=simulate;
+  function ready(date){var ym=recYearMonth(date);if(ym.y!==YEAR)return;for(var m=0;m<=ym.m;m++)getInvMonth(m,YEAR);}
 
   window.saveRecvRecord=function(){
     var id=(document.getElementById('rec-id')||{}).value||'',itemId=isNaN(+document.getElementById('rec-item').value)?document.getElementById('rec-item').value:+document.getElementById('rec-item').value,it=allItemsLookup(itemId),type=document.getElementById('rec-type').value,date=document.getElementById('rec-date').value,qty=Number(document.getElementById('rec-qty').value),dept=document.getElementById('rec-dept').value.trim(),requester=document.getElementById('rec-req').value.trim(),remarks=document.getElementById('rec-remarks').value.trim();
@@ -3437,6 +3456,9 @@ initLogin();
     if(!confirm(Q('確定刪除此筆？庫存與後續月份結存會重新計算。','Delete this record? Stock and subsequent monthly balances will be recalculated.','លុបកំណត់ត្រានេះ? ស្តុក និងសមតុល្យខែបន្ទាប់ៗនឹងគណនាឡើងវិញ។')))return;
     recvLog=recvLog.filter(function(x){return String(x.id)!==String(id)});commitSim(sim);saveState();renderRecv();if(document.getElementById('page-inv').classList.contains('on'))renderInv();
   };
+  var save0=window.saveRecvRecord,del0=window.delRecvRecord;
+  window.saveRecvRecord=function(){var d=document.getElementById('rec-date').value;if(!d)return save0();return invWithYear(recYearMonth(d).y,function(){if(YEAR>=2027)ready(d);return save0()})};
+  window.delRecvRecord=function(id){var r=(recvLog||[]).find(function(x){return String(x.id)===String(id)});if(!r||!r.date)return del0(id);return invWithYear(recYearMonth(r.date).y,function(){return del0(id)})};
   document.documentElement.setAttribute('data-procurement-stock-integrity','v3.9.14c');
 })();
 </script>

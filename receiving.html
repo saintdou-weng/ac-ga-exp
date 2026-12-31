@@ -799,8 +799,8 @@ function importExcel(input){
         for(let r=0;r<Math.min(rows.length,7);r++) if((rows[r][0]||'').toString().trim().toLowerCase()==='dept.'){headerRowIdx=r;break;}
         if(headerRowIdx<0) return;
         const colIdx=new Array(12).fill(-1); rows[headerRowIdx].forEach((h,ci)=>{const k=(h||'').toString().trim().toLowerCase();if(MONTH_MAP[k]!==undefined)colIdx[MONTH_MAP[k]]=ci;});
-        let year=2026,rawDate=rows[0]&&rows[0][0];
-        if(rawDate){ if(typeof rawDate==='number'){year=new Date(Math.round((rawDate-25569)*86400*1000)).getFullYear();if(year<2000||year>2100)year=2026;}else{const q=parseInt(rawDate);if(q>=2000&&q<=2100)year=q;} }
+        let year=new Date().getFullYear(),rawDate=rows[0]&&rows[0][0];
+        if(rawDate){ if(typeof rawDate==='number'){year=new Date(Math.round((rawDate-25569)*86400*1000)).getFullYear();if(year<2000||year>2100)year=new Date().getFullYear();}else{const q=parseInt(rawDate);if(q>=2000&&q<=2100)year=q;} }
         let item=invMatchItem(sheetName);
         if(!item){item={id:newId(),no:items.length+1,name:sheetName.trim(),category:'Other',brand:'',size:'',stock:0,minStock:5,remarks:'Inventory sheet only',ytdPurchased:0,ytdUsed:0,inventoryKey:invItemKey(sheetName,'')};items.push(item);importedItems++;importedItemIds.add(String(item.id));}
 
