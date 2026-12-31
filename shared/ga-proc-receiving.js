@@ -5,7 +5,7 @@
   const $=id=>document.getElementById(id);
   const esc=v=>GA.esc(String(v==null?'':v));
   let active='',busy=null,loadedAt=0,rows=[],error='';
-  const period=()=>YEAR+'-'+String(curMonth+1).padStart(2,'0');
+  const period=()=>curYear+'-'+String(curMonth+1).padStart(2,'0');
   window.procMonthlyReceiptUrl=()=> 'receiving.html?tab=po&poPeriod='+encodeURIComponent(period())+'&v=3.9.22';
   function draw(){
     if(!window.document)return;
@@ -21,7 +21,7 @@
     if(busy)return busy;
     const target=period(),destination=GA.gasUrl();if(!force&&active===target&&Date.now()-loadedAt<30000){draw();return Promise.resolve(rows);}
     error='';if(active!==target)rows=[];active=target;
-    busy=GA.gasGet('monthlyPoApproved',{year:YEAR}).then(r=>{if(!r||!Array.isArray(r.data))throw Error('Invalid PO receiving response');if(destination===GA.gasUrl()&&target===period()){rows=r.data;loadedAt=Date.now();}return rows;}).catch(e=>{error=e.message;return [];}).finally(()=>{busy=null;draw();if(target!==period())window.procRefreshMonthlyReceipts(true);});draw();return busy;
+    busy=GA.gasGet('monthlyPoApproved',{year:curYear}).then(r=>{if(!r||!Array.isArray(r.data))throw Error('Invalid PO receiving response');if(destination===GA.gasUrl()&&target===period()){rows=r.data;loadedAt=Date.now();}return rows;}).catch(e=>{error=e.message;return [];}).finally(()=>{busy=null;draw();if(target!==period())window.procRefreshMonthlyReceipts(true);});draw();return busy;
   };
   const base=window.renderRecv;window.renderRecv=function(){const result=base.apply(this,arguments);draw();window.procRefreshMonthlyReceipts(false);return result;};
   const baseRender=window.render;window.render=function(){const r=baseRender.apply(this,arguments);if($('page-recv')&&$('page-recv').classList.contains('on'))window.renderRecv();return r;};

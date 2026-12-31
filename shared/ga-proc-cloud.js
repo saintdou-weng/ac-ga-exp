@@ -7,8 +7,8 @@
   let pending=false,sequence=0,inFlight=null,token=null,initializedKey='';
   const message=(zh,en,km)=>GA.lang==='zh'?zh:(GA.lang==='km'&&km!=null&&km!==''?km:en);
   const key=()=> 'ga_proc_state_v3921_'+GA.fingerprint([GA.gasUrl(),cu&&(cu.uid||cu.id||cu.name)||'applicant']);
-  const data=()=>JSON.parse(JSON.stringify({ords,poStatus,sigs,curMonth,itemSettings,poNumber,submitAckId,hiddenItems,customItems,recvLog}));
-  function apply(s){ords=s.ords||{};poStatus=s.poStatus||'draft';sigs=s.sigs||{applicant:null,verifier:null,approver:null};if(s.curMonth!=null)curMonth=s.curMonth;itemSettings=s.itemSettings||itemSettings;poNumber=s.poNumber||null;submitAckId=s.submitAckId||'';hiddenItems=s.hiddenItems||{};customItems=s.customItems||[];recvLog=s.recvLog||[];}
+  const data=()=>JSON.parse(JSON.stringify({ords,poStatus,sigs,curMonth,curYear,itemSettings,poNumber,submitAckId,hiddenItems,customItems,recvLog}));
+  function apply(s){ords=s.ords||{};poStatus=s.poStatus||'draft';sigs=s.sigs||{applicant:null,verifier:null,approver:null};if(s.curMonth!=null){curMonth=s.curMonth;curYear=procStateYear(s);}itemSettings=s.itemSettings||itemSettings;poNumber=s.poNumber||null;submitAckId=s.submitAckId||'';hiddenItems=s.hiddenItems||{};customItems=s.customItems||[];recvLog=s.recvLog||[];}
   const IDBN='ga_proc_local',MEM={};let idbP=null;
   function idb(){return idbP||(idbP=new Promise(function(res,rej){try{const q=indexedDB.open(IDBN,1);q.onupgradeneeded=function(){q.result.createObjectStore('kv')};q.onsuccess=function(){res(q.result)};q.onerror=function(){rej(q.error)}}catch(e){rej(e)}}));}
   function iput(k,v){return idb().then(function(d){return new Promise(function(res,rej){const t=d.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=function(){res(true)};t.onerror=function(){rej(t.error)}})});}

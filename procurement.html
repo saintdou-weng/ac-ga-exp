@@ -83,7 +83,7 @@ html,body{max-width:100%;overflow-x:hidden}
 .lang-sw button{padding:4px 9px;border:none;cursor:pointer;font-size:11px;font-weight:600;
   background:transparent;color:var(--text2);font-family:inherit}
 .lang-sw button.on{background:#fff;color:var(--blue);box-shadow:var(--shadow)}
-#msel{background:#fff;border:1.5px solid var(--border);color:var(--text);
+#msel,#ysel{background:#fff;border:1.5px solid var(--border);color:var(--text);
   padding:5px 9px;border-radius:6px;font-size:11px;font-family:'IBM Plex Mono',monospace;cursor:pointer}
 #logout-btn{background:transparent;border:1px solid var(--red-border);
   border-radius:6px;padding:4px 11px;color:var(--red);font-size:11px;cursor:pointer;font-family:inherit}
@@ -402,7 +402,7 @@ html,body{max-width:100%;overflow-x:hidden}
 if(typeof GA==="undefined"){document.write('<scr'+'ipt src="https://saintdou-weng.github.io/ac-ga-exp/shared/ga-core.js?v=20261202dg5"></scr'+'ipt>');document.write('<scr'+'ipt src="https://saintdou-weng.github.io/ac-ga-exp/shared/ga-data.js?v=3.9.26"></scr'+'ipt>');document.write('<scr'+'ipt src="https://saintdou-weng.github.io/ac-ga-exp/shared/ga-import.js?v=20261226r"></scr'+'ipt>');document.write('<scr'+'ipt src="https://saintdou-weng.github.io/ac-ga-exp/shared/ga-telegram.js?v=20261112a"></scr'+'ipt>');}
 </script>
 
-<link rel="stylesheet" href="shared/ga-po-workspace.css?v=3.9.20">
+<link rel="stylesheet" href="shared/ga-po-workspace.css?v=20261231">
 <style>#cloud-loading{display:none}#cloud-loading.show{display:flex;align-items:center;gap:8px;padding:12px 18px;background:#e8f1fb;color:#174d79;border-bottom:1px solid #9bb9d8}</style>
 <link rel="icon" type="image/svg+xml" href="psj-w-brand.svg?v=20261220.1">
 </head>
@@ -478,7 +478,8 @@ if(typeof GA==="undefined"){document.write('<scr'+'ipt src="https://saintdou-wen
           <button data-l="en" onclick="setL('en')">EN</button>
           <button data-l="km" onclick="setL('km')">ខ្មែរ</button>
         </div>
-        <select id="msel" onchange="onMonthChange(+this.value)"></select>
+        <select id="ysel" aria-label="Year 年份"></select>
+        <select id="msel" aria-label="Month 月份"></select>
         <button id="logout-btn" onclick="doLogout()" data-pr="logout">↩ Logout</button>
       </div>
     </div>
@@ -739,7 +740,7 @@ async function saveStateCloud(){
   try{
     const compactOrds={};
     Object.entries(ords).forEach(([k,v])=>{if(v&&(v.qty>0||v.note))compactOrds[k]=v;});
-    const data={ords:compactOrds,poStatus,sigs,curMonth,itemSettings,poNumber,submitAckId,hiddenItems,customItems,recvLog,invCounts};
+    const data={ords:compactOrds,poStatus,sigs,curMonth,curYear,itemSettings,poNumber,submitAckId,hiddenItems,customItems,recvLog,invCounts};
     try{if(window.GA&&GA.cloud){GA.cloud.mount('#ga-cloud');GA.cloud.set('sync','Auto saving…')}}catch(_){ }
     await GA.gasPost('saveState',data);
     try{if(window.GA&&GA.cloud){GA.cloud.set('up','Auto saved');GA.saveCfg({sync_procurement:new Date().toISOString()})}}catch(_){ }
@@ -758,7 +759,7 @@ async function loadStateCloud(){
       if(s.ords){ Object.entries(s.ords).forEach(([k,v])=>{ords[k]=v;}); }
       if(s.poStatus) poStatus=s.poStatus;
       if(s.sigs) sigs=s.sigs;
-      if(s.curMonth!=null) curMonth=s.curMonth;
+      if(s.curMonth!=null){ curMonth=s.curMonth; curYear=procStateYear(s); }
       if(s.itemSettings) itemSettings=s.itemSettings;
       if(s.poNumber) poNumber=s.poNumber;
       if(s.submitAckId) submitAckId=String(s.submitAckId);
@@ -928,7 +929,20 @@ const YEAR=new Date().getFullYear();
 // ════════════════════════════════
 // STATE
 // ════════════════════════════════
-let lang=(typeof GA !== 'undefined' && GA.lang)||'zh', cu=null, activeCat="cleaning", curMonth=new Date().getMonth(), srchQ="";
+let lang=(typeof GA !== 'undefined' && GA.lang)||'zh', cu=null, activeCat="cleaning", curMonth=new Date().getMonth(), curYear=YEAR, srchQ="";
+/* 2026-12-31 Paul：採購月份要能選年份（12 月申請明年 1 月、補以前沒在線上申請的月份）。curYear＝採購單的年份；YEAR＝庫存帳的年份，兩個分開。
+   舊的雲端資料沒有年份 → 取離今天最近的那一年。 */
+function procStateYear(s){const y=Number(s&&s.curYear);if(Number.isInteger(y)&&y>=2020&&y<=2100)return y;const n=new Date(),now=n.getFullYear()*12+n.getMonth(),m=Number(s&&s.curMonth)||0;return [n.getFullYear(),n.getFullYear()-1,n.getFullYear()+1].sort((a,b)=>Math.abs(a*12+m-now)-Math.abs(b*12+m-now))[0];}
+function procYearList(){const a=[];for(let y=Math.min(YEAR-2,curYear);y<=Math.max(YEAR+1,curYear);y++)a.push(y);return a;}
+function procIsPast(y,m){const n=new Date();return y*12+m<n.getFullYear()*12+n.getMonth();}
+/* 讀採購紀錄：今年、採購單那年，跨年時加上前後一年 */
+async function procFetchYears(action,extra){
+  const n=new Date(),ys=new Set([YEAR,curYear]);if(n.getMonth()===11)ys.add(YEAR+1);if(n.getMonth()===0)ys.add(YEAR-1);if(curMonth===0)ys.add(curYear-1);
+  const rs=await Promise.all([...ys].sort().map(year=>GA.gasGet(action,Object.assign({year},extra||{})))),seen=new Set(),data=[];
+  if(rs.some(r=>!r||!r.ok))return rs.find(r=>!r||!r.ok)||{ok:false,data:[]};
+  rs.forEach(r=>(r.data||[]).forEach(po=>{const k=po.poId||po.poNumber;if(k&&seen.has(k))return;if(k)seen.add(k);data.push(po);}));
+  return {ok:true,data};
+}
 let ords={}, poStatus="draft", sigs={applicant:null,verifier:null,approver:null};
 let poNumber=null; // assigned on approval
 let submitAckId=""; // server PO id proving Applicant submit reached GAS/Telegram flow
@@ -1008,15 +1022,15 @@ function catKeyOf(id){
 let invFreqFilter="all"; // all | monthly | irregular
 
 function getMonthKey(m,y){return `${y}_${String(m).padStart(2,'0')}`;}
-function getInvMonth(m){
-  const key=getMonthKey(m,YEAR);
+function getInvMonth(m,y=YEAR){
+  const key=getMonthKey(m,y);
   if(!invRecords[key]) invRecords[key]={};
   const allItms=[...Object.values(CATS).flatMap(c=>c.items),...customItems];
   // Only carry from prev month if this month has NO data at all from cloud
   const hasCloudData=Object.keys(invRecords[key]).length>0;
   if(!hasCloudData){
     // Carry prev month close → this month open (one month only)
-    const prevM=(m+11)%12; const prevY=m===0?YEAR-1:YEAR;
+    const prevM=(m+11)%12; const prevY=m===0?y-1:y;
     const prevKey=getMonthKey(prevM,prevY);
     const prevRec=invRecords[prevKey]||{};
     allItms.forEach(i=>{
@@ -1230,27 +1244,28 @@ function hideCloudLoading(){
 }
 
 /* v3.9.29: a monthly PO is for the coming month (apply in Sep for Oct, or early Oct for Oct).
-   Default: day 1–10 → this month, later → next month (December stays December: one-year list). */
-function _procDefaultMonth(){const d=new Date(),m=d.getMonth();return d.getDate()<=10||m===11?m:m+1;}
-function _procMonthHint(m){
+   Default: day 1–10 → this month, later → next month (2026-12-31: December → next January). */
+function _procDefaultPeriod(){const d=new Date(),k=d.getFullYear()*12+d.getMonth()+(d.getDate()<=10?0:1);return {y:Math.floor(k/12),m:k%12};}
+function _procUseDefault(){const p=_procDefaultPeriod();curYear=p.y;curMonth=p.m;}
+function _procMonthHint(m,y=curYear){
   const now=new Date(),cm=now.getMonth();
-  if(m<cm) return L3(`⚠️ 「${MN(m)}」是過去的月份。月採購單是申請下個月（或月初申請當月）的採買。`,`⚠️ "${MO[m]}" is a past month. A monthly PO is for next month (or this month, early in the month).`,`⚠️ "${MK[m]}" ជាខែកន្លងផុត។ បញ្ជាទិញប្រចាំខែគឺសម្រាប់ខែក្រោយ។`);
-  if(m===cm&&now.getDate()>10) return L3(`⚠️ 現在已過月初，月採購單通常是申請「${MN((cm+1)%12)}」。確定要申請本月「${MN(m)}」？`,`⚠️ It is past the start of the month — a monthly PO is usually for "${MO[(cm+1)%12]}". Request this month ("${MO[m]}") anyway?`,`⚠️ ហួសដើមខែហើយ — ជាធម្មតាស្នើសម្រាប់ "${MK[(cm+1)%12]}"។`);
+  if(procIsPast(y,m)) return L3(`⚠️ 「${y} ${MN(m)}」是過去的月份：可以存草稿，但雲端會自動關閉過去月份的採購單，目前還不能送審。`,`⚠️ "${MO[m]} ${y}" is a past month. You can save a draft, but the cloud closes past-month POs automatically, so it cannot be submitted yet.`,`⚠️ "${MK[m]} ${y}" ជាខែកន្លងផុត។ អាចរក្សាទុកសេចក្តីព្រាង តែមិនទាន់អាចដាក់ស្នើបានទេ។`);
+  if(y===now.getFullYear()&&m===cm&&now.getDate()>10) return L3(`⚠️ 現在已過月初，月採購單通常是申請「${MN((cm+1)%12)}」。確定要申請本月「${MN(m)}」？`,`⚠️ It is past the start of the month — a monthly PO is usually for "${MO[(cm+1)%12]}". Request this month ("${MO[m]}") anyway?`,`⚠️ ហួសដើមខែហើយ — ជាធម្មតាស្នើសម្រាប់ "${MK[(cm+1)%12]}"។`);
   return '';
 }
 function bootApp(){
   // State already loaded from cloud before bootApp is called
   ensureMonthlyFlags(); // back-fill 每月/非每月 flags for items loaded from cloud
-  if(poStatus==="draft"&&curMonth<new Date().getMonth()) curMonth=_procDefaultMonth(); /* v3.9.29: never start on a past month */
+  if(poStatus==="draft"&&procIsPast(curYear,curMonth)&&totalN()===0) _procUseDefault(); /* v3.9.29: an empty draft never starts on a past month; a draft with items keeps its own month */
 
-  const ms=document.getElementById("msel");
-  ms.innerHTML=MO.map((m,i)=>`<option value="${i}"${i===curMonth?" selected":""}>${L3(m,m,MK[i])} ${YEAR}</option>`).join("");
-  ms.onchange=e=>{curMonth=+e.target.value; saveState(); render(); const h=_procMonthHint(curMonth); if(h){try{GA.toast(h,'warn');}catch(_){ }}};
+  procPeriodSync();
+  const pick=()=>{curYear=+document.getElementById("ysel").value; curMonth=+document.getElementById("msel").value; invDisplayMonth=procInvRef(); saveState(); render(); const h=_procMonthHint(curMonth); if(h){try{GA.toast(h,'warn');}catch(_){ }}};
+  document.getElementById("msel").onchange=pick; document.getElementById("ysel").onchange=pick;
 
   // PO month reference selector for inventory
   const ims=document.getElementById("po-month-ref");
   ims.innerHTML=MO.map((m,i)=>`<option value="${i}"${i===curMonth?" selected":""}>${MN(i)} ${YEAR}</option>`).join("");
-  invDisplayMonth=(curMonth+11)%12;
+  invDisplayMonth=procInvRef();
   // Load inventory from Sheets
   loadInvCloud(YEAR).then(()=>renderInv());
 
@@ -1276,6 +1291,7 @@ function bootApp(){
 // RENDER PO
 // ════════════════════════════════
 function render(){
+  procPeriodSync();
   clearTimeout(window.__ppT);window.__ppT=setTimeout(procPhotoPanel,300);
   document.querySelectorAll(".lang-sw button").forEach(b=>
     b.classList.toggle("on",(lang==="zh"&&b.textContent==="中")||(lang==="en"&&b.textContent==="EN")));
@@ -1319,7 +1335,7 @@ function renderGrid(){
     const o=ords[item.id]||(ords[item.id]={qty:0,note:""}); const on=o.qty>0; const col=item.color;
     const unit=getUnit(item.id);
     const safety=getSafety(item.id);
-    const invM=getInvMonth(curMonth);
+    const invM=getInvMonth(curMonth,curYear);
     const curStock=invM[item.id]?.close||0;
     const isLow=curStock>0&&curStock<=safety;
     const lb=IN(item);
@@ -1359,11 +1375,18 @@ function renderGrid(){
 // ════════════════════════════════
 // RENDER INVENTORY
 // ════════════════════════════════
+/* 庫存頁只看今年的帳：採購單的前一個月在今年就看那個月，不在今年就看這個月 */
+function procInvRef(){const k=curYear*12+curMonth-1;return Math.floor(k/12)===YEAR?k%12:new Date().getMonth();}
+function procPeriodSync(){
+  const ys=document.getElementById("ysel"),ms=document.getElementById("msel"); if(!ys||!ms) return;
+  const yh=procYearList().map(y=>`<option value="${y}">${y}</option>`).join(""),mh=MO.map((m,i)=>`<option value="${i}">${L3((i+1)+"月 "+m,m,MK[i])}</option>`).join("");
+  if(ys._h!==yh){ys.innerHTML=yh;ys._h=yh;} if(ms._h!==mh){ms.innerHTML=mh;ms._h=mh;}
+  ys.value=curYear; ms.value=curMonth;
+}
 function onMonthChange(m){
-  curMonth=m;
-  const ms=document.getElementById("msel"); if(ms) ms.value=m;
+  curMonth=m; procPeriodSync();
   const ims=document.getElementById("inv-month-sel"); if(ims) ims.value=m;
-  invDisplayMonth=(curMonth+11)%12;
+  invDisplayMonth=procInvRef();
   saveState();
   render();
   renderInv();
@@ -1378,8 +1401,8 @@ async function loadPOHistory() {
   try {
     /* v3.9.29: the receiving-progress call must never hide the PO list — if it fails, show POs without progress */
     const [json, recvJson] = await Promise.all([
-      GA.gasGet('getHistory',{year:YEAR}),
-      GA.gasGet('monthlyPoApproved',{year:YEAR}).catch(e=>{console.warn('monthlyPoApproved failed',e);return {ok:false,data:[]};})
+      procFetchYears('getHistory'),
+      procFetchYears('monthlyPoApproved').catch(e=>{console.warn('monthlyPoApproved failed',e);return {ok:false,data:[]};})
     ]);
     if (json.ok) {
       poHistoryData = json.data || [];
@@ -1641,7 +1664,7 @@ function setRecvFilter(f){ recvFilter=f; renderRecv(); }
 
 function renderRecv(){
   // chips
-  const periodLog=recvLog.filter(r=>String(r.date||'').slice(0,7)===YEAR+'-'+String(curMonth+1).padStart(2,'0'));
+  const periodLog=recvLog.filter(r=>String(r.date||'').slice(0,7)===curYear+'-'+String(curMonth+1).padStart(2,'0'));
   const all=periodLog.length;
   const rc=periodLog.filter(r=>r.type==="receive").length;
   const uc=periodLog.filter(r=>r.type==="issue").length;
@@ -2200,13 +2223,13 @@ Pending Paul approval; web and Telegram are both available`,`អ្នកត្�
 
 function generatePONumber(){
   const mm=String(curMonth+1).padStart(2,"0");
-  const yy=YEAR;
+  const yy=curYear;
   const seqKey=`ga_po_seq_${yy}_${mm}`;
   // PO sequence now managed server-side in GAS
   // Use timestamp as fallback if not from cloud
   let seq=1;
   try{
-    const allPOs=Object.keys(invRecords||{}).filter(k=>k.startsWith("PO-"+YEAR+"-"+mm));
+    const allPOs=Object.keys(invRecords||{}).filter(k=>k.startsWith("PO-"+curYear+"-"+mm));
     seq=allPOs.length+1;
   }catch(e){}
   return `PO-${yy}-${mm}-${String(seq).padStart(3,"0")}`;
@@ -2382,7 +2405,7 @@ function _procCurrentFp(){
 }
 async function _procFindExistingServerPO(){
   try{
-    const j=await GA.gasGet('getHistory',{year:YEAR,_:Date.now()});
+    const j=await procFetchYears('getHistory',{_:Date.now()});
     if(!j.ok) return null;
     const all=j.data||[];
     // Prefer the exact server PO id already acknowledged by GAS.
@@ -2393,7 +2416,7 @@ async function _procFindExistingServerPO(){
     const fp=_procCurrentFp();
     const app=String((sigs.applicant&&sigs.applicant.name)||(cu&&cu.name)||'').trim().toLowerCase();
     const rows=all.filter(function(po){
-      if(Number(po.year)!==Number(YEAR)||Number(po.month)!==Number(curMonth)) return false;
+      if(Number(po.year)!==Number(curYear)||Number(po.month)!==Number(curMonth)) return false;
       if(app && String(po.applicant||'').trim().toLowerCase()!==app) return false;
       return _procItemFp(po.items||[])===fp;
     });
@@ -2416,6 +2439,7 @@ function _procApplyServerPO(po){
      used to see "Pending" with an empty item list because only the status was copied. */
   if(Array.isArray(po.items)&&po.items.length){
     if(po.month!=null&&po.month!=="") curMonth=Number(po.month);
+    if(Number(po.year)>2000) curYear=Number(po.year);
     const next={};let missing=0;
     po.items.forEach(it=>{
       const nm=String(it.name||it.item||'').trim().toLowerCase();
@@ -2500,7 +2524,7 @@ async function _procReconcileCurrentFromHistory(){
     if(String(po.status).toUpperCase()==='EXPIRED'||((String(po.status).toUpperCase()==='SUBMITTED'||String(po.status).toUpperCase()==='VERIFIED')&&(Number(po.year)*12+Number(po.month)<(new Date().getFullYear())*12+new Date().getMonth()))){
       /* v3.9.29: the local PO expired (its month passed before approval) → start a fresh draft for the right month */
       if(poStatus!=='draft'&&String(submitAckId)===String(po.poId||'')){
-        clearPOState(); curMonth=_procDefaultMonth(); saveState(); render();
+        clearPOState(); _procUseDefault(); saveState(); render();
         try{GA.toast(L3("⏱ 上個月未完成的採購單已過期關閉，請建立新的採購單","⏱ Last month's unfinished PO expired and was closed — please create a new PO","⏱ បញ្ជាទិញខែមុនដែលមិនទាន់បញ្ចប់បានផុតកំណត់ សូមបង្កើតថ្មី"));}catch(_){ }
       }
       return;
@@ -2524,17 +2548,12 @@ async function doSubmit(forceRetry){
   }
   // v3.9.28: monthly PO is for the UPCOMING month — warn if a past month was picked.
   {
-    const _rM=new Date().getMonth(), _rY=new Date().getFullYear();
-    if(YEAR<_rY || (YEAR===_rY && curMonth<_rM)){
-      if(!confirm(L3(
-        `⚠️ 你選擇的採購月份是「${MN(curMonth)} ${YEAR}」，這是過去的月份。\n月採購單是給「下個月」採買（例如本月申請下月、月初申請當月），不是申請過去的月份。\n確定仍要送出嗎？`,
-        `⚠️ You picked "${MO[curMonth]} ${YEAR}", a past month.\nA monthly PO is for the upcoming month (this month you request next month; early in the month you may request the current one), not a past month.\nSubmit anyway?`,
-        `⚠️ អ្នកបានជ្រើសខែ "${MK[curMonth]} ${YEAR}" ដែលជាខែកន្លងផុត។\nបញ្ជាទិញប្រចាំខែគឺសម្រាប់ខែខាងមុខ មិនមែនខែកន្លងផុតទេ។\nនៅតែដាក់ស្នើឬ?`))) return;
-    }
+    /* 雲端會把過去月份的採購單自動關閉，送出去只會變成「已過期」→ 先擋下來，草稿保留 */
+    if(procIsPast(curYear,curMonth)&&poStatus==="draft"){ try{GA.toast(_procMonthHint(curMonth),'warn');}catch(_){alert(_procMonthHint(curMonth));} return; }
   }
   { /* v3.9.29: late in the month, remind that the monthly PO is normally for next month */
     const _n=new Date();
-    if(YEAR===_n.getFullYear()&&curMonth===_n.getMonth()&&_n.getDate()>10&&poStatus==="draft"){ if(!confirm(_procMonthHint(curMonth))) return; }
+    if(curYear===_n.getFullYear()&&curMonth===_n.getMonth()&&_n.getDate()>10&&poStatus==="draft"){ if(!confirm(_procMonthHint(curMonth))) return; }
   }
   if(totalN()===0){
     try{GA.toast(L3("⚠️ 尚未選擇採購品項","⚠️ No purchase items selected","⚠️ មិនទាន់ជ្រើសមុខទំនិញ"));}catch(_){ }
@@ -2564,7 +2583,7 @@ async function doSubmit(forceRetry){
       id:i.id,name:i.name,cn:i.cn||i.name,cat:i.cat||"",
       qty:ords[i.id].qty,note:ords[i.id].note||""
     }));
-    const mkPayload=()=>({name:cu.name,uid:cu.uid,role:cu.role,year:YEAR,month:curMonth,items,lang:lang,session:_procSession()}); /* v3.9.28 */
+    const mkPayload=()=>({name:cu.name,uid:cu.uid,role:cu.role,year:curYear,month:curMonth,items,lang:lang,session:_procSession()}); /* v3.9.28 */
     try{GA.toast(L3("📤 正在送審並通知 Telegram 群組…","📤 Submitting and notifying Telegram group…","📤 កំពុងដាក់ស្នើ និងជូនដំណឹងក្រុម Telegram…"));}catch(_){ }
     const out=await _procWithSession(()=>GA.gasGet('submit',{data:JSON.stringify(mkPayload()),_:Date.now()}));
     // IMPORTANT: only sign locally AFTER GAS confirms the request.
@@ -2637,7 +2656,7 @@ function closeOv(e){if(e.target===document.getElementById("ov"))closeMod();}
 
 /* 2026-12-01 Paul：PO 核可畫面要更易懂 → 圖示＋顏色；跟上個月比：買了幾項、總數量、金額（有填單價才算）、新增／拿掉的品項、每項多或少、平均每天用量 */
 function poLastMonthMap(){
-  const pm=(curMonth+11)%12,py=curMonth===0?YEAR-1:YEAR,M={};let src='';
+  const pm=(curMonth+11)%12,py=curMonth===0?curYear-1:curYear,M={};let src='';
   const pos=(typeof poHistoryData!=='undefined'?poHistoryData:[]).filter(po=>po&&po.status==='APPROVED'&&Number(po.month)===pm&&Number(po.year)===py);
   if(pos.length){src='po';pos.forEach(po=>(po.items||[]).forEach(it=>{const nm=String(it.item||it.itemName||it.name||'').trim().toLowerCase();if(!nm)return;M[nm]=(M[nm]||0)+GA.num(it.qty)}));}
   else{const ym=py+'-'+String(pm+1).padStart(2,'0');(recvLog||[]).filter(r=>r.type==='receive'&&String(r.date||'').slice(0,7)===ym).forEach(r=>{const nm=String(r.itemName||'').trim().toLowerCase();if(nm){M[nm]=(M[nm]||0)+(+r.qty||0);src='recv'}});}
@@ -2646,7 +2665,7 @@ function poLastMonthMap(){
 function poCompareHtml(){
   try{
     const items=ordItems(),L=poLastMonthMap(),last=L.M,price=id=>+(itemSettings[id]&&itemSettings[id].price)||0;
-    const days=new Date(YEAR,curMonth+1,0).getDate();
+    const days=new Date(curYear,curMonth+1,0).getDate();
     const nm=i=>String(i.name||'').trim().toLowerCase(),cn=i=>String(i.cn||'').trim().toLowerCase();
     const lastOf=i=>last[nm(i)]!=null?last[nm(i)]:last[cn(i)]!=null?last[cn(i)]:null;
     let qNow=0,qLast=0,aNow=0,aLast=0,priced=0,neu=[],up=[],down=[];
@@ -2675,7 +2694,7 @@ function poCompareHtml(){
 function renderModalBody(){window.__poLM=null;
   document.getElementById("mtitle").textContent=L3("📋 採購清單預覽","📋 Order Preview","📋 មើលបញ្ជីទិញជាមុន");
   const poTag=poNumber?`  ·  ${poNumber}`:"";
-  document.getElementById("mmeta").textContent=`${MN(curMonth)} ${YEAR} · ${totalN()} ${L3("項","items","មុខ")} · ${poStatus.toUpperCase()}${poTag}`;
+  document.getElementById("mmeta").textContent=`${MN(curMonth)} ${curYear} · ${totalN()} ${L3("項","items","មុខ")} · ${poStatus.toUpperCase()}${poTag}`;
 
   let html="";
   Object.entries(CATS).forEach(([catKey,d])=>{
@@ -2765,7 +2784,7 @@ function renderModalBody(){window.__poLM=null;
 function exportExcel(){
   const items=Object.values(CATS).flatMap(d=>d.items.map(i=>({...i,cat:CN(d)})));
   const ordered=items.filter(i=>ords[i.id]?.qty>0);
-  const title=L3(`總務部日常用品採購單 — ${MZ[curMonth]} ${YEAR}`,`GA Supplies Order — ${MO[curMonth]} ${YEAR}`,`បញ្ជាទិញសម្ភារៈប្រចាំថ្ងៃ ផ្នែកកិច្ចការទូទៅ — ${MK[curMonth]} ${YEAR}`);
+  const title=L3(`總務部日常用品採購單 — ${MZ[curMonth]} ${curYear}`,`GA Supplies Order — ${MO[curMonth]} ${curYear}`,`បញ្ជាទិញសម្ភារៈប្រចាំថ្ងៃ ផ្នែកកិច្ចការទូទៅ — ${MK[curMonth]} ${curYear}`);
   const rows=[[title],[L3(`製表日期: ${new Date().toLocaleDateString()}  |  狀態: ${poStatus.toUpperCase()}`,`Date: ${new Date().toLocaleDateString()}  |  Status: ${poStatus.toUpperCase()}`,`កាលបរិច្ឆេទ: ${new Date().toLocaleDateString()}  |  ស្ថានភាព: ${poStatus.toUpperCase()}`)],[],
     ["#",L3("類別","Cat","ប្រភេទ"),L3("品名","Item","ឈ្មោះមុខទំនិញ"),L3("中文","CN","ចិន"),"Qty",L3("單位","Unit","ឯកតា"),L3("備註","Remarks","កំណត់សម្គាល់")],
     ...ordered.map((it,i)=>[i+1,it.cat,it.name,it.cn,ords[it.id].qty,getUnit(it.id),ords[it.id].note||""]),
@@ -2778,7 +2797,7 @@ function exportExcel(){
   ws["!merges"]=[{s:{r:0,c:0},e:{r:0,c:6}},{s:{r:1,c:0},e:{r:1,c:6}}];
   const wb=XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb,ws,L3("採購單","PO","PO"));
-  XLSX.writeFile(wb,`PO_${MO[curMonth]}_${YEAR}.xlsx`);
+  XLSX.writeFile(wb,`PO_${MO[curMonth]}_${curYear}.xlsx`);
 }
 
 // ════════════════════════════════
@@ -2817,7 +2836,7 @@ function exportPDF(){
     color:d.color,icon:d.icon,label:CN(d),
     items:[...d.items,...customItems.filter(c=>c.catKey===catKey)].filter(i=>ords[i.id]?.qty>0)
   })).filter(g=>g.items.length>0);
-  const title=L3(`總務部日常用品採購單 — ${MZ[curMonth]} ${YEAR}`,`GA Supplies Order — ${MO[curMonth]} ${YEAR}`,`បញ្ជាទិញសម្ភារៈប្រចាំថ្ងៃ ផ្នែកកិច្ចការទូទៅ — ${MK[curMonth]} ${YEAR}`);
+  const title=L3(`總務部日常用品採購單 — ${MZ[curMonth]} ${curYear}`,`GA Supplies Order — ${MO[curMonth]} ${curYear}`,`បញ្ជាទិញសម្ភារៈប្រចាំថ្ងៃ ផ្នែកកិច្ចការទូទៅ — ${MK[curMonth]} ${curYear}`);
   const html=`<!DOCTYPE html><html><head><meta charset="utf-8"/><title>${title}</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -2834,7 +2853,7 @@ td{padding:5px 8px;border-bottom:1px solid #e8eef5}
 @media print{body{padding:14px}}
 </style></head><body>
 <h1>${title}</h1>
-<div class="meta"><span>📅 ${L3(MO[curMonth],MO[curMonth],MK[curMonth])} ${YEAR}</span><span>${L3("製表","Date","កាលបរិច្ឆេទ")}: ${new Date().toLocaleDateString()}</span><span>${ordered.length} ${L3("項","items","មុខ")}</span>${poNumber?`<span style="font-weight:700;color:#16a34a">📋 ${poNumber}</span>`:""}</div>
+<div class="meta"><span>📅 ${L3(MO[curMonth],MO[curMonth],MK[curMonth])} ${curYear}</span><span>${L3("製表","Date","កាលបរិច្ឆេទ")}: ${new Date().toLocaleDateString()}</span><span>${ordered.length} ${L3("項","items","មុខ")}</span>${poNumber?`<span style="font-weight:700;color:#16a34a">📋 ${poNumber}</span>`:""}</div>
 ${groups.map(g=>`
 <div class="cat" style="background:${g.color}15;color:${g.color};border-color:${g.color}">${g.icon} ${g.label}</div>
 <table><thead><tr><th>#</th><th>${L3("Item","Item","មុខទំនិញ")}</th><th>${L3("中文","Chinese","ឈ្មោះចិន")}</th><th>${L3("Qty","Qty","បរិមាណ")}</th><th>${L3("Unit","Unit","ឯកតា")}</th><th>${L3("Remarks","Remarks","កំណត់សម្គាល់")}</th></tr></thead><tbody>
@@ -3579,7 +3598,7 @@ initLogin();
   window.procRevisePO=function(id){
     var po=findPO(id);if(!po)return;
     if(!confirm((L3('建立此採購單的修訂草稿？原核可記錄會保留。','Create a revision draft? The original approved record will be preserved.','បង្កើតសេចក្តីព្រាងកែប្រែនៃបញ្ជាទិញនេះ? កំណត់ត្រាអនុម័តដើមនឹងរក្សាទុក។'))))return;
-    clearPOState();curMonth=Number(po.month)||0;ords={};(po.items||[]).forEach(function(it){var hit=allItems().find(function(x){return String(x.id)===String(it.id)||String(x.name||'').toLowerCase()===String(it.name||it.item||'').toLowerCase()});if(hit)ords[hit.id]={qty:Number(it.qty)||0,note:(it.note||'')+(po.poNumber?' [Revision of '+po.poNumber+']':'')}});
+    clearPOState();curMonth=Number(po.month)||0;if(Number(po.year)>2000)curYear=Number(po.year);ords={};(po.items||[]).forEach(function(it){var hit=allItems().find(function(x){return String(x.id)===String(it.id)||String(x.name||'').toLowerCase()===String(it.name||it.item||'').toLowerCase()});if(hit)ords[hit.id]={qty:Number(it.qty)||0,note:(it.note||'')+(po.poNumber?' [Revision of '+po.poNumber+']':'')}});
     poStatus='draft';sigs={applicant:null,verifier:null,approver:null};poNumber=null;submitAckId='';saveState();showPage('po');render();window.scrollTo({top:0,behavior:'smooth'});
   };
 
@@ -3634,7 +3653,7 @@ initLogin();
   var baseFind=window._procFindExistingServerPO;
   window._procFindExistingServerPO=async function(){
     try{
-      var j=await GA.gasGet('getHistory',{year:YEAR,_:Date.now()}),all=(j&&j.data)||[];
+      var j=await procFetchYears('getHistory',{_:Date.now()}),all=(j&&j.data)||[];
       if(submitAckId){var x=all.find(function(po){return String(po.poId||'')===String(submitAckId)});if(x)return x}
       if(poNumber){var y=all.find(function(po){return String(po.poNumber||'')===String(poNumber)});if(y)return y}
     }catch(e){}
@@ -3652,9 +3671,9 @@ initLogin();
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init3916);else init3916();
 })();
 </script>
-<script src="shared/ga-po-draft.js?v=3.9.26"></script>
-<script src="shared/ga-proc-cloud.js?v=3.9.27"></script>
-<script src="shared/ga-proc-receiving.js?v=3.9.22"></script>
+<script src="shared/ga-po-draft.js?v=20261231"></script>
+<script src="shared/ga-proc-cloud.js?v=20261231"></script>
+<script src="shared/ga-proc-receiving.js?v=20261231"></script>
 <!-- VRT swipe-tabs：左右滑動（手指／滑鼠拖曳）切換分頁，只聽手勢、不改資料 -->
 <script src="https://saintdou-weng.github.io/ac-admin/shared/swipe-tabs.js?v=20261210.1" defer></script>
 <!-- 2026-11-14: 採購物品資訊卡（點庫存表的物品名稱 → 資料／每月／採購記錄／照片） -->
