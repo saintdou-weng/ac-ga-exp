@@ -145,6 +145,18 @@ html,body{max-width:100%;overflow-x:hidden}
   text-decoration:underline dotted;text-underline-offset:2px}
 .noteinput{background:var(--bg4);border:1px solid var(--border);border-radius:5px;
   padding:3px 7px;color:var(--text2);font-size:9px;outline:none;width:100%;font-family:inherit}
+/* 2027-01-01 需求部門／理由／預估單價 */
+.pextra{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.pchip{font-size:9px;border:1px solid var(--border);background:var(--bg4);border-radius:5px;padding:3px 6px;cursor:pointer;font-family:inherit;color:var(--text2);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pchip.set{border-color:#93c5fd;background:#eff6ff;color:#1d4ed8}
+.psel{font-size:9px;border:1px solid var(--border);background:var(--bg4);border-radius:5px;padding:2px 4px;color:var(--text2);flex:1;min-width:0;font-family:inherit}
+.pinfo{font-size:9.5px;color:var(--text2);margin-top:3px;line-height:1.35}
+.porig{font-size:9px;color:#b45309;font-weight:700}
+#dept-ov{position:fixed;inset:0;background:rgba(0,0,0,0.4);display:none;align-items:center;justify-content:center;z-index:310;padding:20px}
+#dept-ov.open{display:flex}
+#dept-modal{background:#fff;border-radius:14px;padding:20px;width:100%;max-width:400px;box-shadow:var(--shadow-md);max-height:90vh;overflow:auto}
+#dept-list{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:10px 0 12px}
+#dept-list label,.dept-row{display:flex;align-items:center;gap:6px;font-size:12px;border:1px solid var(--border);border-radius:7px;padding:6px 8px;cursor:pointer}
 
 /* ── BOTTOM BTNS ── */
 #btns{display:flex;gap:8px;margin-bottom:8px}
@@ -506,6 +518,8 @@ if(typeof GA==="undefined"){document.write('<scr'+'ipt src="https://saintdou-wen
       padding:16px 18px;border:2px solid">
       <div id="rb-title" style="font-size:14px;font-weight:700;margin-bottom:6px"></div>
       <div id="rb-sub" style="font-size:12px;color:var(--text2);margin-bottom:14px"></div>
+      <button id="rb-adj" onclick="procSaveAdj()" style="display:none;width:100%;margin-bottom:8px;padding:11px;border:none;border-radius:9px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;color:#fff;background:#7c3aed"></button>
+      <div id="rb-adjhint" style="display:none;font-size:11px;color:var(--text2);margin-bottom:8px"></div>
       <div style="display:flex;gap:8px">
         <button id="rb-ok" onclick="rbAction(true)" style="flex:2;padding:12px;border:none;
           border-radius:9px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;color:#fff"></button>
@@ -709,6 +723,19 @@ if(typeof GA==="undefined"){document.write('<scr'+'ipt src="https://saintdou-wen
 </div>
 
 <!-- UNIT EDIT MODAL -->
+<div id="dept-ov" onclick="procDeptClose(event)">
+  <div id="dept-modal">
+    <div class="um-title" id="dept-title">🏷 需求部門 / Dept</div>
+    <div class="um-hint" id="dept-item" style="font-weight:600;color:var(--text);margin-bottom:8px"></div>
+    <label class="dept-row" style="background:#eff6ff;border-color:#93c5fd"><input type="checkbox" id="dept-all" onchange="procDeptAll(this.checked)"/><b id="dept-all-l">全選 / 全廠 All</b></label>
+    <div id="dept-list"></div>
+    <label class="dept-row" style="margin-bottom:12px"><input type="checkbox" id="dept-apply"/><span id="dept-apply-l">也套用到本單還沒選部門的品項</span></label>
+    <div class="um-btns">
+      <button class="um-cancel" onclick="procDeptClose()" id="dept-cancel">取消</button>
+      <button class="um-save" onclick="procDeptSave()" id="dept-save">✅ 儲存</button>
+    </div>
+  </div>
+</div>
 <div id="unit-ov" onclick="closeUnitOv(event)">
   <div id="unit-modal">
     <div class="um-title" id="um-title" data-pr="umTitle">修改計量單位</div>
@@ -1305,6 +1332,7 @@ function bootApp(){
   // v3.9.15c: always load authoritative PO history on startup.
   // This keeps Summary, Review/Approve status and Telegram message state aligned with GAS.
   loadPOHistory().then(()=>_procReconcileCurrentFromHistory()).catch(()=>{});
+  try{procLoadRef();}catch(_){ } /* 2027-01-01 部門／理由選項與單價參考 */
 }
 
 // ════════════════════════════════
@@ -1318,7 +1346,7 @@ function render(){
   const n=totalN();
   const sb=document.getElementById("sel-badge");
   sb.style.display=n>0?"block":"none";
-  sb.textContent=L3(`已選 ${n} 項`,`${n} items`,`បានជ្រើស ${n} មុខ`);
+  {const et=procEstTotal();sb.textContent=L3(`已選 ${n} 項`,`${n} items`,`បានជ្រើស ${n} មុខ`)+(n&&et.t?` · ${L3('約','≈','≈')} ${procMoney(et.t)}`:'')+(n&&et.miss&&poStatus==='draft'?` · 💲${L3(et.miss+' 項沒單價',et.miss+' no price',et.miss+' គ្មានតម្លៃ')}`:'');}
   const pb=document.getElementById("pbtn"),xb=document.getElementById("sbtn");
   pb.textContent=`📋 ${L3("預覽","Preview","មើលជាមុន")} (${n})`;
   xb.textContent=`📤 ${L3("提交申請","Submit","ដាក់ស្នើ")}`;
@@ -1330,6 +1358,69 @@ function render(){
   xb.style.display=(cu&&cu.role==="applicant"&&poStatus==="draft")?"":"none";
   renderReviewBanner();
   renderTabs(); renderGrid();
+}
+
+/* ════ 2027-01-01 Paul：需求部門（可多選／全選）、理由（選項或自填）、預估單價；Phea／Paul 審查時可調數量 ════ */
+const PROC_DEPTS_FB=[['SEW','車縫','Sewing'],['CUT','裁剪','Cutting'],['QC','品管','QC'],['PACK','包裝','Packing'],['WH','倉庫','Warehouse'],['SMP','樣品','Sample'],['MEC','機修','Mechanic'],['ME','工務','Maintenance'],['PC','生管','PC'],['HR','人資','HR'],['CLN','醫務','Clinic'],['ADM','行政','Admin'],['ACC','會計','Accounting'],['GA','總務','GA'],['SEC','保安','Security'],['CAN','食堂','Canteen'],['CMP','驗廠','Compliance']];
+const PROC_REASONS_FB=[['M','每月例行','Monthly routine'],['LOW','庫存不足','Low stock'],['DMG','損壞更換','Replacement'],['NEW','新人/新線','New staff/line'],['AUD','驗廠/客戶要求','Audit/customer'],['EVT','活動/訪客','Event/visitor'],['DEPT','部門特別需求','Dept request'],['OTH','其他（自己填）','Other (type)']];
+let PROC_REF={depts:PROC_DEPTS_FB,reasons:PROC_REASONS_FB,prices:{}}, procAdjDirty=false, _procDeptId=null, _procRefBusy=null;
+function procLoadRef(){
+  if(_procRefBusy) return _procRefBusy;
+  const names=allItems().map(i=>({id:i.id,name:i.name}));
+  _procRefBusy=GA.gasPost('procRef',{names}).then(r=>{const d=(r&&r.data)||r||{};
+    if(Array.isArray(d.depts)&&d.depts.length) PROC_REF.depts=d.depts;
+    if(Array.isArray(d.reasons)&&d.reasons.length) PROC_REF.reasons=d.reasons.map(x=>x[0]==='OTH'?[x[0],'其他（自己填）','Other (type)']:x);
+    PROC_REF.prices=d.prices||{}; render();
+  }).catch(e=>console.warn('procRef',e)).finally(()=>{_procRefBusy=null;});
+  return _procRefBusy;
+}
+function procDeptName(c){ if(c==='ALL') return L3('全廠','All','ទាំងអស់'); const d=PROC_REF.depts.find(x=>x[0]===c); return d?L3(d[1],d[2],d[2]):c; }
+function procIsAllDepts(d){ return !!d&&(d.includes('ALL')||d.length>=PROC_REF.depts.length); }
+function procDeptSummary(o){ const d=(o&&o.depts)||[]; if(!d.length) return ''; if(procIsAllDepts(d)) return procDeptName('ALL'); return d.length>2?procDeptName(d[0])+'、'+procDeptName(d[1])+' +'+(d.length-2):d.map(procDeptName).join('、'); }
+function procReasonName(o){ if(!o||!o.reason) return ''; const r=PROC_REF.reasons.find(x=>x[0]===o.reason); const lab=r?L3(r[1].replace('（自己填）',''),r[2].replace(' (type)',''),r[2]):o.reason; return o.reason==='OTH'?(o.reasonText||lab):(o.reasonText?lab+'：'+o.reasonText:lab); }
+function procRefPrice(id){ const s=itemSettings[id]; if(s&&+s.price>0) return {p:+s.price,src:'ga'}; const r=PROC_REF.prices[id]; return r?{p:+r.p,src:'ref',d:r.d}:null; }
+function procUnitPrice(id){ const o=ords[id]||{}; if(+o.est>0) return +o.est; const r=procRefPrice(id); return r?r.p:0; }
+function procEstTotal(){ let t=0,miss=0; ordItems().forEach(i=>{const u=procUnitPrice(i.id); if(u>0) t+=u*(+ords[i.id].qty||0); else miss++;}); return {t:Math.round(t*100)/100,miss}; }
+function procMoney(n){ n=+n||0; return '$'+(n>=100?Math.round(n).toLocaleString('en-US'):n.toFixed(2)); }
+/* Phea（審查中）、Paul（審查中／待核可）可以改本單數量 */
+function procReviewEdit(){ return !!cu&&!!submitAckId&&((poStatus==='submitted'&&['verifier','owner','approver'].includes(cu.role))||(poStatus==='verified'&&['approver','owner'].includes(cu.role))); }
+function procCanQty(id){ if(!cu) return false; if(poStatus==='draft') return cu.role==='applicant'; return procReviewEdit()&&!!(ords[id]&&ords[id].inPo); }
+function procSetField(id,f,v){ const o=ords[id]||(ords[id]={qty:0,note:''}); if(f==='est'){const n=parseFloat(v);o.est=n>0?Math.round(n*100)/100:'';} else o[f]=String(v||'').slice(0,120); saveState(); if(f!=='reasonText') render(); }
+function procSetReason(id,v){ const o=ords[id]||(ords[id]={qty:0,note:''}); o.reason=v; if(v!=='OTH'&&!o.reasonText) o.reasonText=''; saveState(); render(); }
+function procDeptOpen(id){
+  _procDeptId=id; const it=allItems().find(i=>String(i.id)===String(id)); const d=(ords[id]&&ords[id].depts)||[]; const all=procIsAllDepts(d);
+  document.getElementById('dept-title').textContent=L3('🏷 需求部門（可多選）','🏷 Requesting dept (multi-select)','🏷 ផ្នែកស្នើសុំ');
+  document.getElementById('dept-item').textContent=it?IN(it):String(id);
+  document.getElementById('dept-all-l').textContent=L3('全選／全廠','Select all / whole factory','ជ្រើសទាំងអស់');
+  document.getElementById('dept-apply-l').textContent=L3('也套用到本單還沒選部門的品項','Also apply to items without a dept','អនុវត្តលើមុខទំនិញផ្សេងទៀត');
+  document.getElementById('dept-cancel').textContent=L3('取消','Cancel','បោះបង់'); document.getElementById('dept-save').textContent=L3('✅ 儲存','✅ Save','✅ រក្សាទុក');
+  document.getElementById('dept-all').checked=all; document.getElementById('dept-apply').checked=false;
+  document.getElementById('dept-list').innerHTML=PROC_REF.depts.map(x=>`<label><input type="checkbox" value="${GA.esc(x[0])}" ${all||d.includes(x[0])?'checked':''} onchange="procDeptSync()"/>${GA.esc(L3(x[1],x[2],x[2]))}</label>`).join('');
+  document.getElementById('dept-ov').classList.add('open');
+}
+function procDeptAll(on){ document.querySelectorAll('#dept-list input').forEach(c=>c.checked=on); }
+function procDeptSync(){ const cs=[...document.querySelectorAll('#dept-list input')]; document.getElementById('dept-all').checked=cs.length&&cs.every(c=>c.checked); }
+function procDeptClose(e){ if(!e||e.target===document.getElementById('dept-ov')) document.getElementById('dept-ov').classList.remove('open'); }
+function procDeptSave(){
+  const cs=[...document.querySelectorAll('#dept-list input')].filter(c=>c.checked).map(c=>c.value);
+  const val=cs.length&&cs.length>=PROC_REF.depts.length?['ALL']:cs;
+  const apply=document.getElementById('dept-apply').checked;
+  if(_procDeptId!=null){ const o=ords[_procDeptId]||(ords[_procDeptId]={qty:0,note:''}); o.depts=val.slice(); }
+  if(apply) ordItems().forEach(i=>{const o=ords[i.id]; if(o&&(!o.depts||!o.depts.length)) o.depts=val.slice();});
+  saveState(); procDeptClose(); render();
+}
+async function procSaveAdj(){
+  try{
+    const po=await _procFindExistingServerPO(); if(!po||!po.poId) throw new Error(L3('找不到伺服器採購單','Server PO not found','រកមិនឃើញបញ្ជាទិញនៅម៉ាស៊ីនមេ'));
+    const items=Object.keys(ords).filter(id=>ords[id]&&ords[id].inPo).map(id=>({id:ords[id].srvId!=null?ords[id].srvId:id,qty:+ords[id].qty||0}));
+    try{GA.toast(L3('💾 正在儲存數量調整…','💾 Saving quantity changes…','💾 កំពុងរក្សាទុក…'));}catch(_){ }
+    const d=await _procPost('procEditItems',{poId:po.poId,items,lang:lang});
+    procAdjDirty=false;
+    if(d&&d.po) _procApplyServerPO(d.po); else render();
+    const n=(d&&d.changed||[]).length;
+    try{GA.toast(n?L3(`✅ 已調整 ${n} 項，Telegram 卡片已更新`,`✅ ${n} item(s) adjusted; Telegram card updated`,`✅ បានកែ ${n} មុខ`):L3('沒有數量變動','No quantity changed','គ្មានការផ្លាស់ប្ដូរ'));}catch(_){ }
+    return true;
+  }catch(e){ try{GA.toast('❌ '+((GA.errText?GA.errText(e):(e&&e.message))||e));}catch(_){alert(e&&e.message||e);} return false; }
 }
 
 function renderTabs(){
@@ -1345,8 +1436,27 @@ function renderTabs(){
   }).join("");
 }
 
+function procExtraControls(id,o){
+  const ref=procRefPrice(id), ds=procDeptSummary(o);
+  const ropts=`<option value="">${L3('📝 理由','📝 Reason','📝 មូលហេតុ')}</option>`+PROC_REF.reasons.map(r=>`<option value="${GA.esc(r[0])}" ${o.reason===r[0]?'selected':''}>${GA.esc(L3(r[1],r[2],r[2]))}</option>`).join('');
+  return `<div class="pextra">
+    <button class="pchip${ds?' set':''}" onclick="procDeptOpen('${id}')" title="${L3('需求部門','Requesting dept','ផ្នែក')}">🏷 ${GA.esc(ds||L3('選部門','Dept','ផ្នែក'))}</button>
+    <select class="psel" onchange="procSetReason('${id}',this.value)">${ropts}</select>
+  </div>
+  ${o.reason==='OTH'||o.reason==='DEPT'?`<input class="noteinput" style="margin-top:4px" placeholder="${L3('寫理由…','Type the reason…','សរសេរមូលហេតុ…')}" value="${GA.esc(o.reasonText||'')}" oninput="procSetField('${id}','reasonText',this.value)"/>`:''}
+  <input class="noteinput" style="margin-top:4px" type="number" step="0.01" min="0" placeholder="💲 ${ref?L3('預估單價（參考 ','Est. unit price (ref ','តម្លៃ (')+procMoney(ref.p)+(ref.d?' · '+String(ref.d).slice(0,7):'')+')':L3('預估單價 USD','Est. unit price USD','តម្លៃប៉ាន់ស្មាន')}" value="${o.est||''}" onchange="procSetField('${id}','est',this.value)"/>`;
+}
+function procInfoLine(id,o,rev){
+  const bits=[], ds=procDeptSummary(o), rs=procReasonName(o), u=procUnitPrice(id);
+  if(o.qty0!=null&&+o.qty0!==+o.qty) bits.push(`<span class="porig">${L3('原','orig','ដើម')} ${o.qty0}</span>`);
+  if(ds) bits.push('🏷 '+GA.esc(ds)); if(rs) bits.push('📝 '+GA.esc(rs));
+  if(u>0) bits.push('💲 '+procMoney(u)+'×'+(+o.qty||0)+' = '+procMoney(u*(+o.qty||0)));
+  if(o.note) bits.push('🗒 '+GA.esc(o.note));
+  return bits.length?`<div class="pinfo">${bits.join(' · ')}</div>`:'';
+}
 function renderGrid(){
   const editable=poStatus==="draft";
+  const revEdit=procReviewEdit();
   const items=srchQ
     ? allItems().filter(i=>i.name.toLowerCase().includes(srchQ.toLowerCase())||i.cn.includes(srchQ))
     : [...CATS[activeCat].items,...customItems.filter(i=>i.catKey===activeCat)].map(i=>({...i,color:CATS[activeCat].color,bgLight:CATS[activeCat].bgLight})).filter(i=>!hiddenItems[i.id]);
@@ -1376,7 +1486,7 @@ function renderGrid(){
           <div class="csub">${sb2}</div>
           ${curStock>0?`<div class="cstock${isLow?" low":""}">${isLow?"⚠️":"📦"} ${L3("庫存","Stock","ស្តុក")}: ${curStock} ${unit}</div>`:""}
         </div>
-        ${editable?`
+        ${(editable||(revEdit&&o.inPo))?`
         <div class="qrow">
           <button class="qbtn" style="${on?`background:${col}22;border-color:${col}44`:""}" onclick="chQ('${item.id}',-1)">−</button>
           <input class="qinput" type="number" min="0" value="${o.qty}"
@@ -1385,8 +1495,9 @@ function renderGrid(){
           <button class="qbtn" style="${on?`background:${col}22;border-color:${col}44`:""}" onclick="chQ('${item.id}',1)">+</button>
           <span class="qunit" onclick="openUnitEdit('${item.id}')" title="${L3("點擊修改單位","Tap to change unit","ចុចដើម្បីប្ដូរឯកតា")}">${unit}</span>
         </div>
-        <input class="noteinput" placeholder="${L3("備註...","Note...","កំណត់សម្គាល់...")}" value="${GA.esc(o.note||'')}" oninput="setN('${item.id}',this.value)"/>
-        `:`<div style="font-size:12px;font-weight:700;color:${on?col:"var(--text3)"};">${on?o.qty+" "+unit:"—"}</div>`}
+        ${revEdit?procInfoLine(item.id,o,true):`<input class="noteinput" placeholder="${L3("備註...","Note...","កំណត់សម្គាល់...")}" value="${GA.esc(o.note||'')}" oninput="setN('${item.id}',this.value)"/>
+        ${on?procExtraControls(item.id,o):''}`}
+        `:`<div style="font-size:12px;font-weight:700;color:${on?col:"var(--text3)"};">${on?o.qty+" "+unit:"—"}</div>${on?procInfoLine(item.id,o,false):''}`}
       </div>
     </div>`;
   }).join("");
@@ -2147,6 +2258,9 @@ function renderReviewBanner(){
   noBtn.style.display="none";
   preview.style.display="none";
 
+  {const ab=document.getElementById("rb-adj"),ah=document.getElementById("rb-adjhint"),re=procReviewEdit();
+   if(ab){ab.style.display=re&&procAdjDirty?"":"none";ab.textContent=L3("💾 儲存數量調整（Telegram 卡片會同步）","💾 Save quantity changes (Telegram card updates)","💾 រក្សាទុកការកែបរិមាណ");}
+   if(ah){ah.style.display=re&&!procAdjDirty?"":"none";ah.textContent=L3("✏️ 你可以直接在下面的品項改數量，改完按儲存；審查通過／核可前也會先自動儲存。","✏️ You can change quantities on the items below, then save; Verify/Approve also saves first.","✏️ អ្នកអាចកែបរិមាណខាងក្រោម");}}
   if(poStatus==="draft"){
     banner.style.display="none";
     return;
@@ -2410,8 +2524,8 @@ GA.on('lang',function(l){ if(l!==lang) setL(l); });
 function setCat(k){activeCat=k;render();}
 function onSrch(v){srchQ=v;document.getElementById("sclear").style.display=v?"block":"none";render();}
 function clrSrch(){srchQ="";document.getElementById("sinput").value="";document.getElementById("sclear").style.display="none";render();}
-function chQ(id,d){if(cu.role!=="applicant"||poStatus!=="draft")return;ords[id].qty=Math.max(0,ords[id].qty+d);render();}
-function setQ(id,v){if(cu.role!=="applicant"||poStatus!=="draft")return;ords[id].qty=Math.max(0,parseInt(v)||0);render();}
+function chQ(id,d){if(!procCanQty(id))return;ords[id].qty=Math.max(0,(+ords[id].qty||0)+d);if(poStatus!=="draft")procAdjDirty=true;render();}
+function setQ(id,v){if(!procCanQty(id))return;ords[id].qty=Math.max(0,parseInt(v)||0);if(poStatus!=="draft")procAdjDirty=true;render();}
 function setN(id,v){ords[id].note=v;}
 
 function _procItemFp(items){
@@ -2469,7 +2583,9 @@ function _procApplyServerPO(po){
         customItems.push({id:String(it.id),name:String(it.name||it.item||it.id),cn:String(it.cn||it.name||''),e:'📦',catKey:cat,unit:String(it.unit||'pcs')});
         hit=allItems().find(x=>String(x.id)===String(it.id));
       }
-      if(hit){const prev=next[hit.id];next[hit.id]={qty:(prev?Number(prev.qty)||0:0)+(Number(it.qty)||0),note:String(it.note||'')};}else missing++;
+      if(hit){const prev=next[hit.id];next[hit.id]={qty:(prev?Number(prev.qty)||0:0)+(Number(it.qty)||0),note:String(it.note||''),
+        /* 2027-01-01 部門／理由／預估單價／原數量 */
+        inPo:true,srvId:it.id!=null&&String(it.id)!==''?it.id:(it.name||''),depts:Array.isArray(it.depts)?it.depts:[],reason:it.reason||'',reasonText:it.reasonText||'',est:+it.estPrice>0?+it.estPrice:'',qty0:it.qty0!=null?Number(it.qty0):null};}else missing++;
     });
     if(Object.keys(next).length){
       allItems().forEach(i=>{if(!next[i.id])next[i.id]={qty:0,note:""};});
@@ -2594,10 +2710,12 @@ async function doSubmit(forceRetry){
       openMod();
       return;
     }
-    const items=ordItems().map(i=>({
+    const items=ordItems().map(i=>{const o=ords[i.id],gp=+(itemSettings[i.id]&&itemSettings[i.id].price)||0;return {
       id:i.id,name:i.name,cn:i.cn||i.name,cat:i.cat||"",
-      qty:ords[i.id].qty,note:ords[i.id].note||""
-    }));
+      qty:o.qty,note:o.note||"",
+      /* 2027-01-01 需求部門／理由／總務預估單價 */
+      depts:(o.depts||[]).slice(0,20),reason:o.reason||"",reasonText:o.reasonText||"",estPrice:(+o.est>0?+o.est:gp)||""
+    };});
     const mkPayload=()=>({name:cu.name,uid:cu.uid,role:cu.role,year:curYear,month:curMonth,items,lang:lang,session:_procSession()}); /* v3.9.28 */
     try{GA.toast(L3("📤 正在送審並通知 Telegram 群組…","📤 Submitting and notifying Telegram group…","📤 កំពុងដាក់ស្នើ និងជូនដំណឹងក្រុម Telegram…"));}catch(_){ }
     const out=await _procWithSession(()=>GA.gasGet('submit',{data:JSON.stringify(mkPayload()),_:Date.now()}));
@@ -2623,6 +2741,7 @@ async function doSubmit(forceRetry){
 }
 async function doVerify(ok){
   if(!cu||!["verifier","owner"].includes(cu.role)||poStatus!=="submitted") return; /* v3.9.28: owner may review */
+  if(ok&&procAdjDirty){ if(!(await procSaveAdj())) return; } /* 2027-01-01 先存數量調整 */
   try{
     let po=await _procFindExistingServerPO();
     if(!po||!po.poId) throw new Error(L3('找不到伺服器採購單','Server PO not found','រកមិនឃើញបញ្ជាទិញនៅម៉ាស៊ីនមេ'));
@@ -2639,6 +2758,7 @@ async function doVerify(ok){
 async function doApprove(ok){
   // Paul may approve only after the verifier stage is completed.
   if(!cu||(cu.role!=="approver"&&cu.role!=="owner")||poStatus!=="verified") return; /* v3.9.25: Paul is 'owner' in APPROVERS */
+  if(ok&&procAdjDirty){ if(!(await procSaveAdj())) return; } /* 2027-01-01 先存數量調整 */
   try{
     let po=await _procFindExistingServerPO();
     if(!po||!po.poId) throw new Error(L3('找不到伺服器採購單','Server PO not found','រកមិនឃើញបញ្ជាទិញនៅម៉ាស៊ីនមេ'));
@@ -2723,10 +2843,10 @@ function renderModalBody(){window.__poLM=null;
         <div class="memoji" style="background:${item.bg}">${IPH(item,"",30)}</div>
         <div style="flex:1;min-width:0">
           <div style="font-size:12px;font-weight:700;color:var(--text)">${IN(item)}</div>
-          <div style="font-size:10px;color:var(--text2)"></div>
-          ${o.note?`<div style="font-size:10px;color:var(--text3)">${o.note}</div>`:""}
+          <div style="font-size:10px;color:var(--text2)">${[procDeptSummary(o)?'🏷 '+GA.esc(procDeptSummary(o)):'',procReasonName(o)?'📝 '+GA.esc(procReasonName(o)):'',(o.qty0!=null&&+o.qty0!==+o.qty)?'✏️ '+L3('原','orig','ដើម')+' '+o.qty0:''].filter(Boolean).join(' · ')}</div>
+          ${o.note?`<div style="font-size:10px;color:var(--text3)">${GA.esc(o.note)}</div>`:""}
         </div>
-        ${(()=>{const LM=window.__poLM||(window.__poLM=poLastMonthMap());const k1=String(item.name||'').trim().toLowerCase(),k2=String(item.cn||'').trim().toLowerCase();const lq=LM.M[k1]!=null?LM.M[k1]:LM.M[k2];const pr=+(itemSettings[item.id]&&itemSettings[item.id].price)||0;
+        ${(()=>{const LM=window.__poLM||(window.__poLM=poLastMonthMap());const k1=String(item.name||'').trim().toLowerCase(),k2=String(item.cn||'').trim().toLowerCase();const lq=LM.M[k1]!=null?LM.M[k1]:LM.M[k2];const pr=procUnitPrice(item.id);
           const tag=lq==null?`<span style="color:#d97706;font-weight:800">🆕</span>`:o.qty>lq?`<span style="color:#dc2626">▲ ${L3('上月','last','')} ${lq}</span>`:o.qty<lq?`<span style="color:#16a34a">▼ ${L3('上月','last','')} ${lq}</span>`:`<span style="color:#64748b">＝ ${L3('上月','last','')} ${lq}</span>`;
           return `<div style="text-align:right;font-size:10.5px;line-height:1.3;margin-right:6px">${tag}${pr?`<div style="color:#7c3aed">$${(o.qty*pr).toFixed(2)}</div>`:''}</div>`})()}
         <div class="mqty" style="background:${d.color}22;border-color:${d.color}55;color:${d.color}">${o.qty} ${unit}</div>
